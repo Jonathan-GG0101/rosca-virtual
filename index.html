@@ -230,7 +230,7 @@
               SALA: ROSCA-77
             </h1>
             <p class="text-base text-[#d6d3d1] flex items-center gap-2 leading-none mt-1">
-              <span class="firebase-status-badge text-[#53fc18]">🟢 Conectado</span>
+              <span class="firebase-status-badge inline-block w-2.5 h-2.5 bg-[#53fc18] border border-black shadow-[0_0_6px_#53fc18]" title="Conectado en vivo"></span>
               <span>|</span>
               <span id="headerPhaseBadge">FASE: DECORACION</span>
             </p>
@@ -267,7 +267,7 @@
           <div>
             <div class="font-pixel text-[10px] sm:text-[11px] text-[#fcd34d] flex items-center justify-center sm:justify-start gap-2">
               <span>MODO STREAMER</span>
-              <span class="firebase-status-badge text-sm font-vt text-[#53fc18]">🟢 Firebase Conectado</span>
+              <span class="firebase-status-badge inline-block w-2.5 h-2.5 bg-[#53fc18] border border-black shadow-[0_0_6px_#53fc18]" title="Conectado en vivo"></span>
             </div>
             <p id="lobbyStreamerHint" class="text-lg text-[#d6d3d1] leading-tight">
               Actívalo antes de mostrar tu pantalla para ocultar códigos y contraseñas.
@@ -406,118 +406,13 @@
       <div class="text-lg flex items-center gap-2">
         <span class="text-[#e7c27d]">CODIGO:</span>
         <span id="adminBarInviteCode" class="secret-text pixel-inset px-2.5 py-0.5 text-[#53fc18] tracking-widest">ROSCA-77</span>
+        <button onclick="copyInviteCode()" class="px-btn px-btn-dark px-2 py-1 text-[8px]" title="Copiar código de invitación">
+          📋 COPIAR
+        </button>
       </div>
     </div>
 
-    <!-- PANEL ADMIN: CONTROL DE SALA -->
-    <div id="adminControlPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-5 space-y-4">
-        <div class="pixel-box p-5 space-y-4">
-          <h2 class="text-xs text-[#fcd34d]">CONTROL DE FASE EN VIVO</h2>
-          <div class="space-y-2.5">
-            <button id="btnPhaseDecorate" onclick="setGamePhase('decorar')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
-              <span>🎨 DECORAR ROSCA</span>
-              <span id="lblDecorActive">ACTIVA</span>
-            </button>
-            <button id="btnPhasePlay" onclick="setGamePhase('partir')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
-              <span>🔪 PARTIR EN VIVO</span>
-              <span id="lblPlayActive">OFF</span>
-            </button>
-          </div>
-
-          <div class="pt-3 border-t-2 border-[#4a2c16] space-y-2.5">
-            <button id="btnToggleLockDecorate" onclick="toggleLockDecoration()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
-              🔒 BLOQUEAR DECORACION
-            </button>
-            <button onclick="copyInviteLink()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
-              📋 COPIAR LINK DE INVITACION
-            </button>
-            <button onclick="newRoundSameDesign()" class="px-btn px-btn-gold w-full py-2.5 text-[9px]">
-              🔄 NUEVA RONDA (MISMO DISEÑO)
-            </button>
-            <button onclick="resetRoomRosca()" class="px-btn px-btn-rose w-full py-2.5 text-[9px]">
-              🗑️ REINICIAR TODO DESDE CERO
-            </button>
-          </div>
-        </div>
-
-        <div class="pixel-box p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[11px] text-[#fcd34d]">CLAVES DE SALA</h3>
-            <button onclick="toggleStreamerMode()" class="text-base text-[#53fc18] underline cursor-pointer">
-              <span class="streamerModeActionText">Ocultar</span>
-            </button>
-          </div>
-          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
-            <span class="text-[#d6d3d1]">Código:</span>
-            <span id="adminCardInvite" class="secret-text text-[#53fc18] tracking-widest">ROSCA-77</span>
-          </div>
-          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
-            <span class="text-[#d6d3d1]">Admin Pass:</span>
-            <span id="adminCardPass" class="secret-text text-[#fcd34d] tracking-widest">REY2026</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="lg:col-span-7 pixel-box p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-[#4a2c16] pb-2">
-          <div>
-            <h2 class="text-xs text-[#fcd34d]">GESTION DE REBANADAS</h2>
-            <p class="text-lg text-[#d6d3d1]">La ubicación de los monitos es 100% secreta para todos.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="adminMonitosHiddenSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fb7185]">Monitos ocultos: 3 / 3</span>
-            <span id="adminSlicesSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fcd34d]">0 / 12</span>
-          </div>
-        </div>
-        <div id="adminSlicesTable" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
-      </div>
-    </div>
-
-    <!-- PANEL ADMIN: CREADOR DE MONITOS 24x24 -->
-    <div id="adminMonitoPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-5 pixel-box p-5 flex flex-col items-center">
-        <h2 class="text-xs text-[#fcd34d] mb-3 self-start">VISTA PREVIA (24x24 PIXEL)</h2>
-        <div class="w-full max-w-[290px] aspect-square pixel-inset flex items-center justify-center p-4 relative">
-          <div class="absolute top-3 left-3 text-[#fcd34d] text-base">✦</div>
-          <div class="absolute bottom-3 right-3 text-[#f59e0b] text-base">★</div>
-          <div id="creatorMonitoPreview" class="w-52 h-52 anim-px-bounce"></div>
-        </div>
-        <p class="text-lg text-[#e7e5e4] text-center mt-3 leading-snug">
-          Cualquier cambio se sincroniza en tiempo real para todos cuando salga el monito.
-        </p>
-      </div>
-
-      <div class="lg:col-span-7 pixel-box p-5 space-y-4">
-        <div class="border-b-2 border-[#4a2c16] pb-2">
-          <h2 class="text-xs sm:text-sm text-[#fcd34d]">VISTE TU MONITO</h2>
-          <p class="text-lg text-[#d6d3d1]">Personaliza cada pieza en estilo 16-bit.</p>
-        </div>
-
-        <div>
-          <label class="block text-base text-[#fcd34d] mb-1.5">1. COLOR BASE</label>
-          <div id="opts-color" class="flex flex-wrap gap-2"></div>
-        </div>
-        <div>
-          <label class="block text-base text-[#fcd34d] mb-1.5">2. GORRO / CABEZA</label>
-          <div id="opts-hat" class="flex flex-wrap gap-2"></div>
-        </div>
-        <div>
-          <label class="block text-base text-[#fcd34d] mb-1.5">3. ROPA / CAPA</label>
-          <div id="opts-outfit" class="flex flex-wrap gap-2"></div>
-        </div>
-        <div>
-          <label class="block text-base text-[#fcd34d] mb-1.5">4. EXPRESION / LENTES</label>
-          <div id="opts-face" class="flex flex-wrap gap-2"></div>
-        </div>
-        <div>
-          <label class="block text-base text-[#fcd34d] mb-1.5">5. ITEM EN LA MANO</label>
-          <div id="opts-hand" class="flex flex-wrap gap-2"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- VISTA PRINCIPAL DE LA ROSCA (ADMIN Y USUARIO) -->
+    <!-- PANEL: ROSCA EN VIVO (ADMIN + USUARIO) -->
     <div id="roscaBoardPanel" class="space-y-4">
       <!-- Banner guía Claim-First -->
       <div id="userStatusBanner" class="pixel-box p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -528,7 +423,7 @@
             <div id="userBannerSubtitle" class="text-lg text-[#e7e5e4] leading-tight mt-1"></div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-center gap-2">
+        <div class="flex items-center gap-2">
           <button id="userOpenEditorBtn" onclick="openMySliceEditor()" class="hidden px-btn px-btn-gold px-3 py-2 text-[9px]">
             🎨 EDITAR PEDAZO
           </button>
@@ -539,14 +434,12 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Plato de Talavera con la Rosca -->
         <div class="lg:col-span-8 pixel-box bakery-table p-4 sm:p-6 flex flex-col items-center justify-center">
           <div class="w-full max-w-[520px] aspect-square flex items-center justify-center relative">
             <svg id="mainRoscaSvg" viewBox="0 0 500 500" shape-rendering="crispEdges" class="w-full h-full"></svg>
           </div>
         </div>
 
-        <!-- Panel Derecho: Contadores y Listas -->
         <div class="lg:col-span-4 space-y-4">
           <div class="grid grid-cols-2 gap-3">
             <div class="pixel-box p-3 text-center">
@@ -581,11 +474,122 @@
         </div>
       </div>
     </div>
+
+    <!-- PANEL: CONTROL DE SALA (ADMIN) -->
+    <div id="adminControlPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 space-y-4">
+        <div class="pixel-box p-5 space-y-4">
+          <h2 class="text-xs text-[#fcd34d]">CONTROL DE FASE EN VIVO</h2>
+          <div class="space-y-2.5">
+            <button id="btnPhaseDecorate" onclick="setGamePhase('decorar')" class="px-btn px-btn-gold w-full py-3 px-3 text-[10px] flex justify-between items-center">
+              <span>🎨 DECORAR ROSCA</span>
+              <span id="lblDecorActive">ACTIVA</span>
+            </button>
+            <button id="btnPhasePlay" onclick="setGamePhase('partir')" class="px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center">
+              <span>🔪 PARTIR EN VIVO</span>
+              <span id="lblPlayActive">OFF</span>
+            </button>
+          </div>
+
+          <div class="pt-3 border-t-2 border-[#4a2c16] space-y-2.5">
+            <button id="btnToggleLockDecorate" onclick="toggleLockDecoration()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
+              🔒 BLOQUEAR DECORACION
+            </button>
+            <button onclick="copyInviteLink()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
+              🔗 COPIAR LINK DE INVITACION
+            </button>
+            <button onclick="newRoundSameDesign()" class="px-btn px-btn-gold w-full py-2.5 text-[9px]">
+              🔄 NUEVA RONDA (MISMO DISEÑO)
+            </button>
+            <button onclick="resetRoomRosca()" class="px-btn px-btn-rose w-full py-2.5 text-[9px]">
+              🗑️ REINICIAR TODO DESDE CERO
+            </button>
+          </div>
+        </div>
+
+        <div class="pixel-box p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] text-[#fcd34d]">CLAVES DE SALA</h3>
+            <button onclick="toggleStreamerMode()" class="text-base text-[#53fc18] underline cursor-pointer">
+              <span class="streamerModeActionText">Ocultar</span>
+            </button>
+          </div>
+          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg gap-2">
+            <span class="text-[#d6d3d1]">Invitación:</span>
+            <div class="flex items-center gap-2">
+              <span id="adminCardInvite" class="secret-text text-[#53fc18] tracking-widest">ROSCA-77</span>
+              <button onclick="copyInviteCode()" class="px-btn px-btn-dark px-2 py-1 text-[8px]" title="Copiar código de invitación">
+                📋 COPIAR
+              </button>
+            </div>
+          </div>
+          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
+            <span class="text-[#d6d3d1]">Admin Pass:</span>
+            <span id="adminCardPass" class="secret-text text-[#fcd34d] tracking-widest">REY2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 pixel-box p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-[#4a2c16] pb-2">
+          <div>
+            <h2 class="text-xs text-[#fcd34d]">GESTION DE REBANADAS</h2>
+            <p class="text-lg text-[#d6d3d1]">Libera cualquier pedazo si alguien se equivocó. La ubicación de los monitos es secreta.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="adminMonitosHiddenSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fb7185]">Monitos ocultos: 3 / 3</span>
+            <span id="adminSlicesSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fcd34d]">0 / 12</span>
+          </div>
+        </div>
+        <div id="adminSlicesTable" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- PANEL: CREADOR DE MONITOS PIXEL ART (ADMIN) -->
+    <div id="adminMonitoPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 pixel-box p-5 flex flex-col items-center">
+        <h2 class="text-xs text-[#fcd34d] mb-3 self-start">VISTA PREVIA (24x24 PIXEL)</h2>
+        <div class="w-full max-w-[290px] aspect-square pixel-inset flex items-center justify-center p-4 relative">
+          <div class="absolute top-3 left-3 text-[#fcd34d] text-base">✦</div>
+          <div class="absolute bottom-3 right-3 text-[#f59e0b] text-base">★</div>
+          <div id="creatorMonitoPreview" class="w-52 h-52 anim-px-bounce"></div>
+        </div>
+        <p class="text-lg text-[#e7e5e4] text-center mt-3 leading-snug">
+          Este monito saltará de las rebanadas premiadas cuando se corte la rosca en vivo.
+        </p>
+      </div>
+
+      <div class="lg:col-span-7 pixel-box p-5 space-y-4">
+        <div class="border-b-2 border-[#4a2c16] pb-2">
+          <h2 class="text-xs sm:text-sm text-[#fcd34d]">VISTE TU MONITO</h2>
+          <p class="text-lg text-[#d6d3d1]">Los cambios se sincronizan en tiempo real con toda la sala.</p>
+        </div>
+
+        <div>
+          <label class="block text-base text-[#fcd34d] mb-1.5">1. COLOR BASE</label>
+          <div id="opts-color" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-base text-[#fcd34d] mb-1.5">2. GORRO / CABEZA</label>
+          <div id="opts-hat" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-base text-[#fcd34d] mb-1.5">3. ROPA / CAPA</label>
+          <div id="opts-outfit" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-base text-[#fcd34d] mb-1.5">4. EXPRESION / LENTES</label>
+          <div id="opts-face" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div>
+          <label class="block text-base text-[#fcd34d] mb-1.5">5. ITEM EN LA MANO</label>
+          <div id="opts-hand" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </div>
   </main>
 
-  <!-- ======================================================
-       MODAL: EDITOR PIXEL ART LIBRE DE REBANADA
-       ====================================================== -->
+  <!-- MODAL: EDITOR PIXEL ART LIBRE DE REBANADA -->
   <div id="sliceEditorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-6">
     <div class="w-full max-w-4xl pixel-box-gold overflow-hidden flex flex-col max-h-[95vh]">
       <div class="px-4 py-3 border-b-4 border-[#0d0812] bg-[#1a1122] flex items-center justify-between">
@@ -593,7 +597,7 @@
           <h2 class="text-xs sm:text-sm text-[#fcd34d]">
             DECORA TU REBANADA #<span id="editorSliceNumber">1</span>
           </h2>
-          <p class="text-lg text-[#e7e5e4]">Toca o arrastra los ingredientes. Doble clic para borrar uno.</p>
+          <p class="text-lg text-[#e7e5e4]">Haz clic o arrastra los ingredientes pixel art. Doble clic para borrar.</p>
         </div>
         <button onclick="closeSliceEditor()" class="px-btn px-btn-rose px-2.5 py-1.5 text-[10px]">X</button>
       </div>
@@ -643,9 +647,7 @@
     </div>
   </div>
 
-  <!-- ======================================================
-       MODAL: CORTE Y REVELACION EN VIVO
-       ====================================================== -->
+  <!-- MODAL: CORTE Y REVELACION -->
   <div id="revealModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4">
     <div class="w-full max-w-md pixel-box-gold p-6 text-center relative overflow-hidden">
       <div id="cuttingStage" class="py-8 flex flex-col items-center justify-center space-y-4">
@@ -677,7 +679,7 @@
           </div>
           <div class="text-lg leading-tight space-y-0.5">
             <div>DEUDOR: <b id="ticketUser">@Usuario</b></div>
-            <div>REBANADA: <b id="ticketSlice">#1</b> (Decoró <b id="ticketDecorator">@Admin</b>)</div>
+            <div>REBANADA: <b id="ticketSlice">#1</b> (De <b id="ticketDecorator">@Admin</b>)</div>
             <div class="text-base text-[#92400e] mt-1">** VALIDO POR TAMALES Y ATOLE **</div>
           </div>
         </div>
@@ -714,10 +716,11 @@
     db.ref('.info/connected').on('value', (snap) => {
       const online = snap.val() === true;
       document.querySelectorAll('.firebase-status-badge').forEach(el => {
-        el.textContent = online ? '🟢 Firebase Conectado' : '🔴 Desconectado';
+        el.textContent = '';
+        el.title = online ? 'Conectado en vivo' : 'Desconectado';
         el.className = online
-          ? 'firebase-status-badge text-sm font-vt text-[#53fc18]'
-          : 'firebase-status-badge text-sm font-vt text-[#fb7185]';
+          ? 'firebase-status-badge inline-block w-2.5 h-2.5 bg-[#53fc18] border border-black shadow-[0_0_6px_#53fc18]'
+          : 'firebase-status-badge inline-block w-2.5 h-2.5 bg-[#fb7185] border border-black shadow-[0_0_6px_#fb7185]';
       });
     });
 
@@ -1230,17 +1233,20 @@
       document.getElementById('adminMonitosHiddenSummary').textContent =
         `Monitos ocultos: ${remainingMonitos} / ${data.totalMonitos}`;
 
-      document.getElementById('adminSlicesTable').innerHTML = slices.map(s => `
-        <div class="pixel-inset px-3 py-2 flex items-center justify-between text-lg">
-          <div class="flex items-center flex-wrap gap-2">
-            <span class="text-[#fcd34d] font-bold">#${s.number}</span>
-            <span class="${s.owner ? 'text-white' : 'text-[#78716c]'}">${s.owner ? `@${s.owner}` : 'Libre'}</span>
-            <span class="text-base text-[#a8a29e]">(${s.ingredients.length} ing)</span>
-            ${s.cutBy ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${s.cutBy}</span>` : ''}
+      const table = document.getElementById('adminSlicesTable');
+      if (table) {
+        table.innerHTML = slices.map(s => `
+          <div class="pixel-inset px-3 py-2 flex items-center justify-between text-lg">
+            <div class="flex items-center flex-wrap gap-2">
+              <span class="text-[#fcd34d] font-bold">#${s.number}</span>
+              <span class="${s.owner ? 'text-white' : 'text-[#78716c]'}">${s.owner ? `@${s.owner}` : 'Libre'}</span>
+              <span class="text-base text-[#a8a29e]">(${s.ingredients.length} ing)</span>
+              ${s.cutBy ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${s.cutBy}</span>` : ''}
+            </div>
+            ${(s.owner || s.cutBy) ? `<button onclick="adminReleaseSlice(${s.id})" class="px-btn px-btn-rose px-2 py-1 text-[8px]">LIBERAR</button>` : ''}
           </div>
-          ${(s.owner || s.cutBy) ? `<button onclick="adminReleaseSlice(${s.id})" class="px-btn px-btn-rose px-2 py-1 text-[8px]">LIBERAR</button>` : ''}
-        </div>
-      `).join('');
+        `).join('');
+      }
     }
 
     // ======================================================
@@ -1380,12 +1386,44 @@
           <button onclick="setMonitoOption('${group}','${item.id}')" data-opt-group="${group}" data-opt-id="${item.id}"
                   class="px-btn px-2.5 py-1.5 text-[9px]">${item.label}</button>`).join('');
       });
+      refreshCreatorPreview();
     }
 
     function setMonitoOption(group, id) {
-      if (!appState.isAdmin || !appState.roomRef) return;
       soundClick();
+      if (!appState.roomRef) return;
       appState.roomRef.child(`monitoConfig/${group}`).set(id);
+    }
+
+    function copyInviteCode() {
+      soundClick();
+      const code = appState.roomCode || '';
+      if (!code) {
+        showToast('No hay código de sala activo');
+        return;
+      }
+      const fallbackCopy = () => {
+        const el = document.createElement('textarea');
+        el.value = code;
+        el.setAttribute('readonly', '');
+        el.style.position = 'absolute';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code)
+          .then(() => showToast('✓ Código copiado'))
+          .catch(() => {
+            fallbackCopy();
+            showToast('✓ Código copiado');
+          });
+      } else {
+        fallbackCopy();
+        showToast('✓ Código copiado');
+      }
     }
 
     function refreshCreatorPreview() {
