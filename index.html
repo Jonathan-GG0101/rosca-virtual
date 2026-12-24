@@ -3,26 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rosca de Reyes Virtual — 16-Bit Pixel Art</title>
+  <title>Rosca de Reyes Virtual — 16-Bit En Vivo</title>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+
   <!-- Google Fonts: Pixel Art (Press Start 2P & VT323) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 
+  <!-- Firebase Compat SDK (Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
   <style>
     :root {
       --bg-night: #1b1424;
-      --bg-wood: #2a1d17;
       --panel-bg: #261a2e;
       --panel-inner: #18101e;
-      --border-light: #e7c27d;
       --border-mid: #b57b3c;
       --border-dark: #4a2c16;
       --gold: #fcd34d;
       --kick-green: #53fc18;
-      --talavera: #2563eb;
       --cream: #fef3c7;
       --rose-px: #fb7185;
     }
@@ -37,7 +40,6 @@
       font-size: 19px;
       color: var(--cream);
       background-color: var(--bg-night);
-      /* Warm cozy bakery night checkerboard + subtle warm glow */
       background-image:
         radial-gradient(circle at 18% 15%, rgba(252, 211, 77, 0.14) 0%, transparent 45%),
         radial-gradient(circle at 82% 85%, rgba(181, 123, 60, 0.16) 0%, transparent 48%),
@@ -56,11 +58,6 @@
       letter-spacing: 0.5px;
     }
 
-    .font-vt {
-      font-family: 'VT323', monospace;
-    }
-
-    /* Crisp SNES / GBA Pixel Dialog Box */
     .pixel-box {
       background-color: var(--panel-bg);
       border: 4px solid #0d0812;
@@ -98,7 +95,6 @@
       border-radius: 0px;
     }
 
-    /* Chunky Retro Pixel Buttons */
     .px-btn {
       font-family: 'Press Start 2P', monospace;
       font-size: 10px;
@@ -120,7 +116,6 @@
     .px-btn-dark { background: #3b2a47; color: #fef3c7; }
     .px-btn-rose { background: #e11d48; color: #fff1f2; }
 
-    /* Input fields */
     .px-input {
       font-family: 'VT323', monospace;
       font-size: 20px;
@@ -135,16 +130,13 @@
       box-shadow: inset 2px 2px 0px #07040a, inset -2px -2px 0px #fcd34d;
     }
 
-    /* Máscara visual extra en Modo Streamer */
+    /* Máscara visual para Modo Streamer */
     .streamer-masked {
-      filter: blur(5px);
+      filter: blur(6px);
+      user-select: none;
       transition: filter 0.15s ease;
     }
-    .streamer-masked:hover {
-      filter: blur(5px);
-    }
 
-    /* Pixel Receipt (Boleto de Tamales) */
     .pixel-receipt {
       background: #fef9c3;
       color: #451a03;
@@ -153,7 +145,6 @@
       border-radius: 0px;
     }
 
-    /* Cozy warm table cloth for the rosca */
     .bakery-table {
       background-color: #2b1d17;
       background-image:
@@ -162,7 +153,6 @@
       background-size: 24px 24px;
     }
 
-    /* Pixel Animations */
     @keyframes pixelBounce {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-8px); }
@@ -191,7 +181,6 @@
     .anim-px-knife { animation: pixelKnife 0.85s steps(8, end) forwards; }
     .anim-px-shake { animation: pixelShake 0.4s steps(4, end) infinite; }
 
-    /* Rosca slices */
     .rosca-slice {
       cursor: pointer;
       transition: transform 0.12s steps(2), filter 0.12s steps(2);
@@ -223,55 +212,41 @@
   <!-- CANVAS DE CONFETI PIXELADO -->
   <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
-  <!-- TOOLTIP FLOTANTE PIXEL -->
+  <!-- TOOLTIP FLOTANTE -->
   <div id="sliceTooltip"
        class="fixed z-40 pointer-events-none hidden bg-[#140d1b] border-2 border-[#fcd34d] text-[#fef3c7] text-base px-3 py-1.5 shadow-[4px_4px_0px_#000]">
   </div>
 
   <!-- ======================================================
-       BARRA SUPERIOR (Dentro de una sala)
+       BARRA SUPERIOR (Dentro de la sala)
        ====================================================== -->
   <header id="topBar" class="hidden w-full bg-[#1a1122] border-b-4 border-[#0d0812] shadow-[0_4px_0_#4a2c16] sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-3 py-2.5 flex flex-col lg:flex-row items-center justify-between gap-2.5">
-      <!-- Info Sala -->
       <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 pixel-box-gold flex items-center justify-center text-xl">👑</div>
           <div>
-            <h1 id="headerRoomName" class="text-[11px] sm:text-xs text-[#fcd34d] leading-snug">
-              ROSCA DEL CANAL
+            <h1 id="headerRoomTitle" class="text-[11px] sm:text-xs text-[#fcd34d] leading-snug">
+              SALA: ROSCA-77
             </h1>
-            <p class="text-base text-[#d6d3d1] flex items-center gap-1.5 leading-none mt-1">
-              <span class="inline-block w-2.5 h-2.5 bg-[#53fc18] border border-black"></span>
+            <p class="text-base text-[#d6d3d1] flex items-center gap-2 leading-none mt-1">
+              <span class="firebase-status-badge text-[#53fc18]">🟢 Conectado</span>
+              <span>|</span>
               <span id="headerPhaseBadge">FASE: DECORACION</span>
             </p>
           </div>
         </div>
-
         <button onclick="toggleStreamerMode()" class="lg:hidden px-btn px-btn-dark px-2 py-1.5 text-[9px]">
-          <span class="streamerModeShort">STREAM</span>
+          <span class="streamerModeShort">OFF</span>
         </button>
       </div>
 
-      <!-- Controles de Vista, Modo Streamer y Salir -->
       <div class="flex flex-wrap items-center justify-center gap-2">
-        <!-- Switch discreto para pruebas locales -->
-        <div class="flex items-center gap-1 bg-[#110a16] p-1 border-2 border-[#0d0812]">
-          <button id="roleBtnAdmin" onclick="switchRoleView('admin')" class="px-btn px-2.5 py-1.5 text-[9px]">
-            VISTA ADMIN
-          </button>
-          <button id="roleBtnUser" onclick="switchRoleView('user')" class="px-btn px-2.5 py-1.5 text-[9px]">
-            VISTA USUARIO
-          </button>
-        </div>
-
-        <!-- Modo Streamer -->
+        <span id="headerUserBadge" class="pixel-inset px-2.5 py-1 text-base text-[#53fc18]">@Usuario</span>
         <button id="streamerToggleBtn" onclick="toggleStreamerMode()"
                 class="hidden lg:inline-flex items-center gap-1.5 px-btn px-btn-dark px-2.5 py-1.5 text-[9px]">
-          MODO STREAMER: OFF
+          👁 MODO STREAMER: OFF
         </button>
-
-        <!-- Salir -->
         <button onclick="returnToLobby()" class="px-btn px-btn-rose px-2.5 py-1.5 text-[9px]">
           SALIR
         </button>
@@ -280,16 +255,20 @@
   </header>
 
   <!-- ======================================================
-       PANTALLA 0: LOBBY (CREAR SALA / UNIRSE)
+       PANTALLA 0: LOBBY (CREAR / UNIRSE EN TIEMPO REAL)
        ====================================================== -->
   <section id="lobbyScreen" class="flex-1 flex flex-col items-center justify-center px-4 py-8">
     <div class="max-w-5xl w-full space-y-6">
+
       <!-- BARRA PROMINENTE DE MODO STREAMER AL PRINCIPIO -->
       <div class="pixel-box p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-3 text-center sm:text-left">
           <div id="lobbyStreamerIcon" class="w-10 h-10 pixel-inset flex items-center justify-center text-xl">👁</div>
           <div>
-            <div class="font-pixel text-[10px] sm:text-[11px] text-[#fcd34d]">MODO STREAMER</div>
+            <div class="font-pixel text-[10px] sm:text-[11px] text-[#fcd34d] flex items-center justify-center sm:justify-start gap-2">
+              <span>MODO STREAMER</span>
+              <span class="firebase-status-badge text-sm font-vt text-[#53fc18]">🟢 Firebase Conectado</span>
+            </div>
             <p id="lobbyStreamerHint" class="text-lg text-[#d6d3d1] leading-tight">
               Actívalo antes de mostrar tu pantalla para ocultar códigos y contraseñas.
             </p>
@@ -302,13 +281,13 @@
 
       <div class="text-center space-y-3">
         <div class="inline-block pixel-box-gold px-4 py-1.5 text-[10px] font-pixel text-[#fcd34d]">
-          ★ EDICION 16-BIT DIA DE REYES ★
+          ★ EDICION 16-BIT MULTIJUGADOR EN VIVO ★
         </div>
         <h1 class="text-xl sm:text-3xl text-[#fcd34d] leading-relaxed drop-shadow-[4px_4px_0_#000]">
           ROSCA DE REYES VIRTUAL
         </h1>
         <p class="text-xl sm:text-2xl text-[#e7e5e4] max-w-2xl mx-auto">
-          Crea una sala con contraseña, viste tu monito pixel art y decora la rosca en vivo con tu comunidad.
+          Crea una sala en tiempo real, viste tu monito pixel art y decora la rosca con tu comunidad desde PC o celular.
         </p>
       </div>
 
@@ -326,18 +305,18 @@
 
             <div class="space-y-3">
               <div>
-                <label class="block text-base text-[#fef3c7] mb-1">Nombre de la sala:</label>
-                <input id="createRoomName" type="text" value="Rosca del Canal" class="px-input w-full px-3 py-1.5" />
+                <label class="block text-base text-[#fef3c7] mb-1">Tu nombre (Admin):</label>
+                <input id="createAdminName" type="text" value="Admin" class="px-input w-full px-3 py-1.5" />
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-base text-[#fef3c7] mb-1">Contraseña Admin:</label>
-                  <input id="createAdminPass" type="text" value="REY2026" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
+                  <label class="block text-base text-[#fef3c7] mb-1">Código de Sala:</label>
+                  <input id="createRoomCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
                 </div>
                 <div>
-                  <label class="block text-base text-[#fef3c7] mb-1">Código Invitación:</label>
-                  <input id="createInviteCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18]" />
+                  <label class="block text-base text-[#fef3c7] mb-1">Contraseña Admin:</label>
+                  <input id="createAdminPass" type="text" value="REY2026" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
                 </div>
               </div>
 
@@ -365,40 +344,35 @@
           </div>
 
           <button onclick="createRoom()" class="px-btn px-btn-gold w-full py-3.5 text-[10px]">
-            ► CREAR SALA COMO ADMIN
+            ► CREAR SALA EN VIVO
           </button>
         </div>
 
-        <!-- UNIRSE A SALA (USUARIO) -->
+        <!-- UNIRSE A SALA -->
         <div class="pixel-box-green p-5 sm:p-6 flex flex-col justify-between space-y-5">
           <div class="space-y-4">
             <div class="flex items-center gap-3 border-b-2 border-[#14532d] pb-3">
               <div class="w-10 h-10 bg-[#53fc18] border-2 border-black flex items-center justify-center text-xl">🎉</div>
               <div>
                 <h2 class="text-xs sm:text-sm text-[#53fc18]">UNIRSE A SALA</h2>
-                <p class="text-lg text-[#bbf7d0]">Entra con el código del live</p>
+                <p class="text-lg text-[#bbf7d0]">Entra con el código del directo</p>
               </div>
             </div>
 
             <div class="space-y-3">
               <div>
                 <label class="block text-base text-[#fef3c7] mb-1">Tu nombre / Usuario Kick:</label>
-                <input id="joinUsername" type="text" value="ElTioJuan" class="px-input w-full px-3 py-1.5" />
+                <input id="joinUsername" type="text" placeholder="Ej: Juanito_GG" class="px-input w-full px-3 py-1.5" />
               </div>
 
               <div>
-                <label class="block text-base text-[#fef3c7] mb-1">Código de Invitación:</label>
-                <input id="joinInviteCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18]" />
+                <label class="block text-base text-[#fef3c7] mb-1">Código de Sala:</label>
+                <input id="joinRoomCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
               </div>
 
-              <div class="pt-1">
-                <span class="block text-base text-[#bbf7d0] mb-1.5">Usuarios rápidos (prueba):</span>
-                <div class="flex flex-wrap gap-2">
-                  <button onclick="document.getElementById('joinUsername').value='ElTioJuan'" class="px-btn px-btn-dark px-2 py-1 text-[9px]">ElTioJuan</button>
-                  <button onclick="document.getElementById('joinUsername').value='Maria_GG'" class="px-btn px-btn-dark px-2 py-1 text-[9px]">Maria_GG</button>
-                  <button onclick="document.getElementById('joinUsername').value='Carlos99'" class="px-btn px-btn-dark px-2 py-1 text-[9px]">Carlos99</button>
-                  <button onclick="document.getElementById('joinUsername').value='SofiKick'" class="px-btn px-btn-dark px-2 py-1 text-[9px]">SofiKick</button>
-                </div>
+              <div>
+                <label class="block text-base text-[#e7c27d] mb-1">Contraseña Admin (opcional, solo si eres Admin):</label>
+                <input id="joinAdminPass" type="text" placeholder="Déjalo vacío para entrar como invitado" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
               </div>
             </div>
           </div>
@@ -412,26 +386,96 @@
   </section>
 
   <!-- ======================================================
-       VISTA ADMIN (CREADOR DE MONITOS + CONTROL DE SALA)
+       CONTENEDOR PRINCIPAL DE SALA (ADMIN + USUARIO)
        ====================================================== -->
-  <main id="adminView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
-    <div class="pixel-box p-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <button id="adminTabMonito" onclick="switchAdminTab('monito')" class="px-btn px-3 py-2 text-[10px]">
-          🧸 MONITO PIXEL
+  <main id="roomMain" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- PESTAÑAS EXCLUSIVAS DEL ADMIN -->
+    <div id="adminNavBar" class="hidden pixel-box p-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tabBtnRosca" onclick="switchAdminTab('rosca')" class="px-btn px-btn-green px-3 py-2 text-[9px]">
+          🍩 VER ROSCA
         </button>
-        <button id="adminTabControl" onclick="switchAdminTab('control')" class="px-btn px-3 py-2 text-[10px]">
+        <button id="tabBtnControl" onclick="switchAdminTab('control')" class="px-btn px-btn-dark px-3 py-2 text-[9px]">
           ⚙ CONTROL SALA
+        </button>
+        <button id="tabBtnMonito" onclick="switchAdminTab('monito')" class="px-btn px-btn-dark px-3 py-2 text-[9px]">
+          🧸 VESTIR MONITO
         </button>
       </div>
       <div class="text-lg flex items-center gap-2">
-        <span class="text-[#e7c27d]">INVITACION:</span>
-        <span id="adminBarInviteCode" class="secret-text px-inset px-2.5 py-0.5 text-[#53fc18] tracking-widest">ROSCA-77</span>
+        <span class="text-[#e7c27d]">CODIGO:</span>
+        <span id="adminBarInviteCode" class="secret-text pixel-inset px-2.5 py-0.5 text-[#53fc18] tracking-widest">ROSCA-77</span>
       </div>
     </div>
 
-    <!-- SUB-PANEL: CREADOR DE MONITOS PIXEL ART -->
-    <div id="adminMonitoPanel" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- PANEL ADMIN: CONTROL DE SALA -->
+    <div id="adminControlPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-5 space-y-4">
+        <div class="pixel-box p-5 space-y-4">
+          <h2 class="text-xs text-[#fcd34d]">CONTROL DE FASE EN VIVO</h2>
+          <div class="space-y-2.5">
+            <button id="btnPhaseDecorate" onclick="setGamePhase('decorar')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
+              <span>🎨 DECORAR ROSCA</span>
+              <span id="lblDecorActive">ACTIVA</span>
+            </button>
+            <button id="btnPhasePlay" onclick="setGamePhase('partir')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
+              <span>🔪 PARTIR EN VIVO</span>
+              <span id="lblPlayActive">OFF</span>
+            </button>
+          </div>
+
+          <div class="pt-3 border-t-2 border-[#4a2c16] space-y-2.5">
+            <button id="btnToggleLockDecorate" onclick="toggleLockDecoration()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
+              🔒 BLOQUEAR DECORACION
+            </button>
+            <button onclick="copyInviteLink()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
+              📋 COPIAR LINK DE INVITACION
+            </button>
+            <button onclick="newRoundSameDesign()" class="px-btn px-btn-gold w-full py-2.5 text-[9px]">
+              🔄 NUEVA RONDA (MISMO DISEÑO)
+            </button>
+            <button onclick="resetRoomRosca()" class="px-btn px-btn-rose w-full py-2.5 text-[9px]">
+              🗑️ REINICIAR TODO DESDE CERO
+            </button>
+          </div>
+        </div>
+
+        <div class="pixel-box p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[11px] text-[#fcd34d]">CLAVES DE SALA</h3>
+            <button onclick="toggleStreamerMode()" class="text-base text-[#53fc18] underline cursor-pointer">
+              <span class="streamerModeActionText">Ocultar</span>
+            </button>
+          </div>
+          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
+            <span class="text-[#d6d3d1]">Código:</span>
+            <span id="adminCardInvite" class="secret-text text-[#53fc18] tracking-widest">ROSCA-77</span>
+          </div>
+          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
+            <span class="text-[#d6d3d1]">Admin Pass:</span>
+            <span id="adminCardPass" class="secret-text text-[#fcd34d] tracking-widest">REY2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 pixel-box p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b-2 border-[#4a2c16] pb-2">
+          <div>
+            <h2 class="text-xs text-[#fcd34d]">GESTION DE REBANADAS</h2>
+            <p class="text-lg text-[#d6d3d1]">La ubicación de los monitos es 100% secreta para todos.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="adminMonitosHiddenSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fb7185]">Monitos ocultos: 3 / 3</span>
+            <span id="adminSlicesSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fcd34d]">0 / 12</span>
+          </div>
+        </div>
+        <div id="adminSlicesTable" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+
+    <!-- PANEL ADMIN: CREADOR DE MONITOS 24x24 -->
+    <div id="adminMonitoPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div class="lg:col-span-5 pixel-box p-5 flex flex-col items-center">
         <h2 class="text-xs text-[#fcd34d] mb-3 self-start">VISTA PREVIA (24x24 PIXEL)</h2>
         <div class="w-full max-w-[290px] aspect-square pixel-inset flex items-center justify-center p-4 relative">
@@ -440,7 +484,7 @@
           <div id="creatorMonitoPreview" class="w-52 h-52 anim-px-bounce"></div>
         </div>
         <p class="text-lg text-[#e7e5e4] text-center mt-3 leading-snug">
-          Este monito saltará de las rebanadas premiadas cuando se corte la rosca en vivo.
+          Cualquier cambio se sincroniza en tiempo real para todos cuando salga el monito.
         </p>
       </div>
 
@@ -473,151 +517,67 @@
       </div>
     </div>
 
-    <!-- SUB-PANEL: CONTROL DE SALA -->
-    <div id="adminControlPanel" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <div class="lg:col-span-5 space-y-4">
-        <div class="pixel-box p-5 space-y-4">
-          <h2 class="text-xs text-[#fcd34d]">CONTROL DE FASE EN VIVO</h2>
-          <div class="space-y-2.5">
-            <button id="btnPhaseDecorate" onclick="setGamePhase('decorate')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
-              <span>🎨 DECORAR ROSCA</span>
-              <span>ON</span>
-            </button>
-            <button id="btnPhasePlay" onclick="setGamePhase('play')" class="px-btn w-full py-3 px-3 text-[10px] flex justify-between items-center">
-              <span>🔪 PARTIR EN VIVO</span>
-              <span>ON</span>
-            </button>
-          </div>
-
-          <div class="pt-3 border-t-2 border-[#4a2c16] space-y-2.5">
-            <button id="btnToggleLockDecorate" onclick="toggleLockDecoration()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
-              🔒 BLOQUEAR DECORACION
-            </button>
-            <button onclick="autoDecorateDemo()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
-              ✦ RELLENAR DECORACION DEMO
-            </button>
-            <button onclick="newRoundSameDesign()" class="px-btn px-btn-gold w-full py-2.5 text-[9px]">
-              🔄 NUEVA RONDA (MISMO DISEÑO)
-            </button>
-            <button onclick="resetRoomRosca()" class="px-btn px-btn-rose w-full py-2.5 text-[9px]">
-              🗑️ REINICIAR TODO DESDE CERO
-            </button>
-          </div>
-        </div>
-
-        <div class="pixel-box p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-[11px] text-[#fcd34d]">CLAVES DE SALA</h3>
-            <button onclick="toggleStreamerMode()" class="text-base text-[#53fc18] underline cursor-pointer">
-              <span class="streamerModeActionText">Ocultar</span>
-            </button>
-          </div>
-          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
-            <span class="text-[#d6d3d1]">Invitación:</span>
-            <span id="adminCardInvite" class="secret-text text-[#53fc18] tracking-widest">ROSCA-77</span>
-          </div>
-          <div class="pixel-inset p-2.5 flex justify-between items-center text-lg">
-            <span class="text-[#d6d3d1]">Admin Pass:</span>
-            <span id="adminCardPass" class="secret-text text-[#fcd34d] tracking-widest">REY2026</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="lg:col-span-7 pixel-box p-5">
-        <div class="flex items-center justify-between mb-3 border-b-2 border-[#4a2c16] pb-2">
+    <!-- VISTA PRINCIPAL DE LA ROSCA (ADMIN Y USUARIO) -->
+    <div id="roscaBoardPanel" class="space-y-4">
+      <!-- Banner guía Claim-First -->
+      <div id="userStatusBanner" class="pixel-box p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3 text-center sm:text-left">
+          <span id="userBannerIcon" class="text-2xl">👆</span>
           <div>
-            <h2 class="text-xs text-[#fcd34d]">GESTION DE REBANADAS</h2>
-            <p class="text-lg text-[#d6d3d1]">Libera cualquier pedazo si alguien se equivocó. La ubicación de los monitos es secreta.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="adminMonitosHiddenSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fb7185]">Monitos: 3 / 3</span>
-            <span id="adminSlicesSummary" class="pixel-inset px-2.5 py-1 text-base text-[#fcd34d]">0 / 12</span>
+            <div id="userBannerTitle" class="text-[11px] font-pixel text-[#fcd34d]"></div>
+            <div id="userBannerSubtitle" class="text-lg text-[#e7e5e4] leading-tight mt-1"></div>
           </div>
         </div>
-        <div id="adminSlicesTable" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
-      </div>
-    </div>
-  </main>
-
-  <!-- ======================================================
-       VISTA USUARIO (LIMPIA, ESTILO JUEGO RETRO)
-       ====================================================== -->
-  <main id="userView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-4">
-    <!-- Barra usuario activo -->
-    <div class="pixel-box p-3 flex flex-col md:flex-row items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5 w-full md:w-auto">
-        <span class="text-lg text-[#fcd34d] whitespace-nowrap">JUGADOR:</span>
-        <input id="activeUserInput" type="text" value="ElTioJuan" oninput="changeActiveUser(this.value)"
-               class="px-input w-full sm:w-44 px-2.5 py-1 text-[#53fc18]" />
-      </div>
-      <div class="flex items-center flex-wrap gap-1.5 justify-center">
-        <span class="text-base text-[#d6d3d1] mr-1">Cambiar:</span>
-        <button onclick="changeActiveUser('ElTioJuan')" class="px-btn px-btn-dark px-2 py-1 text-[9px]">ElTioJuan</button>
-        <button onclick="changeActiveUser('Maria_GG')" class="px-btn px-btn-dark px-2 py-1 text-[9px]">Maria_GG</button>
-        <button onclick="changeActiveUser('Carlos99')" class="px-btn px-btn-dark px-2 py-1 text-[9px]">Carlos99</button>
-        <button onclick="changeActiveUser('SofiKick')" class="px-btn px-btn-dark px-2 py-1 text-[9px]">SofiKick</button>
-      </div>
-    </div>
-
-    <!-- Banner guía Claim-First -->
-    <div id="userStatusBanner" class="pixel-box p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
-      <div class="flex items-center gap-3 text-center sm:text-left">
-        <span id="userBannerIcon" class="text-2xl">👆</span>
-        <div>
-          <div id="userBannerTitle" class="text-[11px] font-pixel text-[#fcd34d]"></div>
-          <div id="userBannerSubtitle" class="text-lg text-[#e7e5e4] leading-tight mt-1"></div>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="userOpenEditorBtn" onclick="openMySliceEditor()" class="hidden px-btn px-btn-gold px-3 py-2 text-[9px]">
-          🎨 EDITAR PEDAZO
-        </button>
-        <button id="userReleaseBtn" onclick="releaseMySlice()" class="hidden px-btn px-btn-rose px-3 py-2 text-[9px]">
-          LIBERAR PEDAZO
-        </button>
-      </div>
-    </div>
-
-    <!-- Layout Principal -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Rosca Pixel Art sobre Plato de Talavera -->
-      <div class="lg:col-span-8 pixel-box bakery-table p-4 sm:p-6 flex flex-col items-center justify-center">
-        <div class="w-full max-w-[520px] aspect-square flex items-center justify-center relative">
-          <svg id="mainRoscaSvg" viewBox="0 0 500 500" shape-rendering="crispEdges" class="w-full h-full"></svg>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button id="userOpenEditorBtn" onclick="openMySliceEditor()" class="hidden px-btn px-btn-gold px-3 py-2 text-[9px]">
+            🎨 EDITAR PEDAZO
+          </button>
+          <button id="userReleaseBtn" onclick="releaseMySlice()" class="hidden px-btn px-btn-rose px-3 py-2 text-[9px]">
+            LIBERAR PEDAZO
+          </button>
         </div>
       </div>
 
-      <!-- Panel Derecho: Contadores y Listas -->
-      <div class="lg:col-span-4 space-y-4">
-        <div class="grid grid-cols-2 gap-3">
-          <div class="pixel-box p-3 text-center">
-            <div class="text-base text-[#d6d3d1]">DISPONIBLES</div>
-            <div id="userCounterAvailable" class="text-2xl font-pixel text-[#fcd34d] mt-1">12</div>
-          </div>
-          <div class="pixel-box p-3 text-center">
-            <div class="text-base text-[#d6d3d1]">MONITOS</div>
-            <div id="userCounterMonitos" class="text-2xl font-pixel text-[#fb7185] mt-1">3</div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Plato de Talavera con la Rosca -->
+        <div class="lg:col-span-8 pixel-box bakery-table p-4 sm:p-6 flex flex-col items-center justify-center">
+          <div class="w-full max-w-[520px] aspect-square flex items-center justify-center relative">
+            <svg id="mainRoscaSvg" viewBox="0 0 500 500" shape-rendering="crispEdges" class="w-full h-full"></svg>
           </div>
         </div>
 
-        <div class="pixel-box p-4">
-          <div class="flex items-center justify-between border-b-2 border-[#4a2c16] pb-1.5 mb-2.5">
-            <h3 class="text-[10px] text-[#fb7185]">🫔 LISTA DE LOS TAMALES</h3>
-            <span id="tamalesCountBadge" class="pixel-inset px-2 text-base text-[#fb7185]">0</span>
+        <!-- Panel Derecho: Contadores y Listas -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="pixel-box p-3 text-center">
+              <div class="text-base text-[#d6d3d1]">DISPONIBLES</div>
+              <div id="userCounterAvailable" class="text-2xl font-pixel text-[#fcd34d] mt-1">12</div>
+            </div>
+            <div class="pixel-box p-3 text-center">
+              <div class="text-base text-[#d6d3d1]">MONITOS</div>
+              <div id="userCounterMonitos" class="text-2xl font-pixel text-[#fb7185] mt-1">3</div>
+            </div>
           </div>
-          <ul id="tamalesListEl" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-lg">
-            <li class="text-[#a8a29e]">Aún nadie saca el monito...</li>
-          </ul>
-        </div>
 
-        <div class="pixel-box p-4">
-          <div class="flex items-center justify-between border-b-2 border-[#4a2c16] pb-1.5 mb-2.5">
-            <h3 class="text-[10px] text-[#53fc18]">☕ SOBREVIVIENTES</h3>
-            <span id="survivorsCountBadge" class="pixel-inset px-2 text-base text-[#53fc18]">0</span>
+          <div class="pixel-box p-4">
+            <div class="flex items-center justify-between border-b-2 border-[#4a2c16] pb-1.5 mb-2.5">
+              <h3 class="text-[10px] text-[#fb7185]">🫔 LISTA DE LOS TAMALES</h3>
+              <span id="tamalesCountBadge" class="pixel-inset px-2 text-base text-[#fb7185]">0</span>
+            </div>
+            <ul id="tamalesListEl" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-lg">
+              <li class="text-[#a8a29e]">Aún nadie saca el monito...</li>
+            </ul>
           </div>
-          <ul id="survivorsListEl" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-lg">
-            <li class="text-[#a8a29e]">Nadie ha cortado todavía...</li>
-          </ul>
+
+          <div class="pixel-box p-4">
+            <div class="flex items-center justify-between border-b-2 border-[#4a2c16] pb-1.5 mb-2.5">
+              <h3 class="text-[10px] text-[#53fc18]">☕ SOBREVIVIENTES</h3>
+              <span id="survivorsCountBadge" class="pixel-inset px-2 text-base text-[#53fc18]">0</span>
+            </div>
+            <ul id="survivorsListEl" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 text-lg">
+              <li class="text-[#a8a29e]">Nadie ha cortado todavía...</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -633,7 +593,7 @@
           <h2 class="text-xs sm:text-sm text-[#fcd34d]">
             DECORA TU REBANADA #<span id="editorSliceNumber">1</span>
           </h2>
-          <p class="text-lg text-[#e7e5e4]">Haz clic o arrastra los ingredientes pixel art. Doble clic para borrar.</p>
+          <p class="text-lg text-[#e7e5e4]">Toca o arrastra los ingredientes. Doble clic para borrar uno.</p>
         </div>
         <button onclick="closeSliceEditor()" class="px-btn px-btn-rose px-2.5 py-1.5 text-[10px]">X</button>
       </div>
@@ -647,20 +607,15 @@
                   <path d="M 62 72 L 150 38 L 238 72 L 200 264 L 100 264 Z" />
                 </clipPath>
               </defs>
-              <!-- Sombra pixel -->
               <path d="M 68 78 L 156 44 L 244 78 L 206 270 L 106 270 Z" fill="#0d0812"/>
-              <!-- Pan horneado 16-bit -->
               <path d="M 62 72 L 150 38 L 238 72 L 200 264 L 100 264 Z" fill="#c97e32" stroke="#5c2d0c" stroke-width="6"/>
-              <!-- Tostado superior e inferior -->
               <path d="M 74 78 L 150 48 L 226 78 L 218 96 L 150 72 L 82 96 Z" fill="#e6a756"/>
               <path d="M 96 244 L 204 244 L 200 264 L 100 264 Z" fill="#8f4d18"/>
-              <!-- Detalles de migaja / brillo pixel -->
               <rect x="108" y="88" width="12" height="6" fill="#f7cb88"/>
               <rect x="172" y="102" width="10" height="6" fill="#f7cb88"/>
               <rect x="132" y="148" width="8" height="6" fill="#a85f20"/>
               <rect x="164" y="198" width="10" height="6" fill="#a85f20"/>
               <rect x="118" y="212" width="8" height="6" fill="#e6a756"/>
-              <!-- Capa de ingredientes arrastrables -->
               <g id="editorToppingsLayer" clip-path="url(#wedgeClip)"></g>
             </svg>
           </div>
@@ -689,15 +644,13 @@
   </div>
 
   <!-- ======================================================
-       MODAL: CORTE Y REVELACION (16-BIT)
+       MODAL: CORTE Y REVELACION EN VIVO
        ====================================================== -->
   <div id="revealModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4">
     <div class="w-full max-w-md pixel-box-gold p-6 text-center relative overflow-hidden">
-      <!-- Paso 1: Cortando -->
       <div id="cuttingStage" class="py-8 flex flex-col items-center justify-center space-y-4">
         <div class="relative w-32 h-32 flex items-center justify-center">
           <div class="text-6xl anim-px-shake">🥐</div>
-          <!-- Pixel Knife SVG -->
           <svg viewBox="0 0 24 24" shape-rendering="crispEdges" class="w-20 h-20 absolute anim-px-knife">
             <rect x="14" y="4" width="6" height="4" fill="#cbd5e1"/>
             <rect x="12" y="6" width="6" height="4" fill="#e2e8f0"/>
@@ -711,14 +664,12 @@
         <p class="text-xl text-[#e7e5e4]">¿Traerá el monito? 🤞</p>
       </div>
 
-      <!-- Paso 2: Resultado -->
       <div id="resultStage" class="hidden flex-col items-center space-y-4">
         <div id="resultBadge" class="font-pixel text-[9px] px-3 py-1.5 border-2 border-black"></div>
         <div id="resultVisual" class="w-40 h-40 flex items-center justify-center anim-px-jump"></div>
         <h3 id="resultTitle" class="text-sm leading-snug"></h3>
         <p id="resultMessage" class="text-xl text-[#fef3c7] leading-tight"></p>
 
-        <!-- Boleto de Tamales Pixel Receipt -->
         <div id="tamalTicket" class="hidden w-full pixel-receipt p-3 text-left">
           <div class="flex items-center justify-between border-b-2 border-dashed border-[#92400e] pb-1 mb-1.5">
             <span class="font-pixel text-[9px] text-[#78350f]">🎟 BOLETO DE TAMALES</span>
@@ -726,7 +677,7 @@
           </div>
           <div class="text-lg leading-tight space-y-0.5">
             <div>DEUDOR: <b id="ticketUser">@Usuario</b></div>
-            <div>REBANADA: <b id="ticketSlice">#1</b> (De <b id="ticketDecorator">@Admin</b>)</div>
+            <div>REBANADA: <b id="ticketSlice">#1</b> (Decoró <b id="ticketDecorator">@Admin</b>)</div>
             <div class="text-base text-[#92400e] mt-1">** VALIDO POR TAMALES Y ATOLE **</div>
           </div>
         </div>
@@ -743,33 +694,52 @@
 
   <script>
     // ======================================================
-    // ESTADO GLOBAL
+    // 1. INICIALIZAR FIREBASE REALTIME DATABASE
     // ======================================================
-    const state = {
-      inRoom: false,
-      role: 'admin',
-      adminTab: 'monito',
+    const firebaseConfig = {
+      apiKey: "AIzaSyBIONzX6F35NmrcN3EE5T6flgou2TWe7os",
+      authDomain: "rosca-virtual.firebaseapp.com",
+      databaseURL: "https://rosca-virtual-default-rtdb.firebaseio.com",
+      projectId: "rosca-virtual",
+      storageBucket: "rosca-virtual.firebasestorage.app",
+      messagingSenderId: "101195437302",
+      appId: "1:101195437302:web:66e5d1ad18944a46db48d7",
+      measurementId: "G-0DW8X3S4VE"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Monitorear estado de conexión en tiempo real
+    db.ref('.info/connected').on('value', (snap) => {
+      const online = snap.val() === true;
+      document.querySelectorAll('.firebase-status-badge').forEach(el => {
+        el.textContent = online ? '🟢 Firebase Conectado' : '🔴 Desconectado';
+        el.className = online
+          ? 'firebase-status-badge text-sm font-vt text-[#53fc18]'
+          : 'firebase-status-badge text-sm font-vt text-[#fb7185]';
+      });
+    });
+
+    // ======================================================
+    // 2. ESTADO LOCAL & OPCIONES
+    // ======================================================
+    const DEFAULT_MONITO = {
+      color: 'blanco',
+      hat: 'corona',
+      outfit: 'panal',
+      face: 'tierno',
+      hand: 'tamal'
+    };
+
+    const appState = {
+      roomCode: null,
+      roomRef: null,
+      isAdmin: false,
+      adminTab: 'rosca',
+      username: 'Invitado',
       streamerMode: false,
-      room: {
-        name: 'Rosca del Canal',
-        adminPass: 'REY2026',
-        inviteCode: 'ROSCA-77',
-        sliceCount: 12,
-        monitoCount: 3,
-        phase: 'decorate',
-        decorationLocked: false
-      },
-      currentUser: 'ElTioJuan',
-      monito: {
-        color: 'blanco',
-        hat: 'corona',
-        outfit: 'panal',
-        face: 'tierno',
-        hand: 'tamal'
-      },
-      slices: [],
-      tamalesList: [],
-      survivorsList: [],
+      roomData: null, // Sincronizado desde Firebase
       editingSliceIndex: null,
       selectedIngredient: 'azucar_blanca',
       tempToppings: [],
@@ -814,16 +784,16 @@
     const INGREDIENTS = [
       { id: 'azucar_blanca', name: 'Azúcar Blanca', emoji: '⬜' },
       { id: 'azucar_rosa', name: 'Azúcar Rosa', emoji: '🌸' },
+      { id: 'azucar_choco', name: 'Chocolate', emoji: '🍫' },
       { id: 'ate_verde', name: 'Ate Verde', emoji: '🟩' },
       { id: 'ate_rojo', name: 'Ate Rojo', emoji: '🟥' },
       { id: 'ate_amarillo', name: 'Ate Amarillo', emoji: '🟨' },
       { id: 'higo', name: 'Higo', emoji: '🟣' },
-      { id: 'cereza', name: 'Cereza', emoji: '🍒' },
-      { id: 'nuez', name: 'Nuez', emoji: '🥜' }
+      { id: 'cereza', name: 'Cereza', emoji: '🍒' }
     ];
 
     // ======================================================
-    // SONIDOS 8-BIT (WEB AUDIO API)
+    // 3. SONIDOS 8-BIT (WEB AUDIO API)
     // ======================================================
     let audioCtx = null;
     function getAudioCtx() {
@@ -868,13 +838,13 @@
     }
 
     // ======================================================
-    // MODO STREAMER (BLOQUES PIXELADOS)
+    // 4. MODO STREAMER
     // ======================================================
     function toggleStreamerMode() {
       soundClick();
-      state.streamerMode = !state.streamerMode;
+      appState.streamerMode = !appState.streamerMode;
       applyStreamerModeUI();
-      showToast(state.streamerMode
+      showToast(appState.streamerMode
         ? 'MODO STREAMER ACTIVADO: códigos ocultos'
         : 'MODO STREAMER DESACTIVADO: códigos visibles');
     }
@@ -889,315 +859,425 @@
       const secretInputs = document.querySelectorAll('.secret-field');
       const secretTexts = document.querySelectorAll('.secret-text');
 
-      const maskedCode = state.streamerMode ? '████████' : state.room.inviteCode;
-      const maskedPass = state.streamerMode ? '███████' : state.room.adminPass;
+      const code = appState.roomCode || '---';
+      const pass = appState.roomData?.adminPassword || '---';
 
       const barCode = document.getElementById('adminBarInviteCode');
       const cardCode = document.getElementById('adminCardInvite');
       const cardPass = document.getElementById('adminCardPass');
-      if (barCode) barCode.textContent = maskedCode;
-      if (cardCode) cardCode.textContent = maskedCode;
-      if (cardPass) cardPass.textContent = maskedPass;
+      if (barCode) barCode.textContent = appState.streamerMode ? '████████' : code;
+      if (cardCode) cardCode.textContent = appState.streamerMode ? '████████' : code;
+      if (cardPass) cardPass.textContent = appState.streamerMode ? '███████' : pass;
 
-      if (state.streamerMode) {
+      if (appState.streamerMode) {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-btn px-btn-gold px-2.5 py-1.5 text-[9px]';
-        btn.textContent = 'MODO STREAMER: ON';
+        btn.textContent = '🙈 MODO STREAMER: ON';
         lobbyBtn.className = 'px-btn px-btn-gold px-5 py-3 text-[10px] whitespace-nowrap';
         lobbyBtn.textContent = '🙈 MODO STREAMER: ON';
         if (lobbyIcon) lobbyIcon.textContent = '🙈';
         if (lobbyHint) lobbyHint.textContent = 'Códigos y contraseñas ocultos. ¡Seguro para mostrar en directo!';
         actionTexts.forEach(el => el.textContent = 'Mostrar');
         shortLabels.forEach(el => el.textContent = 'ON');
-        secretInputs.forEach(el => {
-          el.type = 'password';
-          el.classList.add('streamer-masked');
-        });
+        secretInputs.forEach(el => { el.type = 'password'; el.classList.add('streamer-masked'); });
         secretTexts.forEach(el => el.classList.add('streamer-masked'));
       } else {
         btn.className = 'hidden lg:inline-flex items-center gap-1.5 px-btn px-btn-dark px-2.5 py-1.5 text-[9px]';
-        btn.textContent = 'MODO STREAMER: OFF';
+        btn.textContent = '👁 MODO STREAMER: OFF';
         lobbyBtn.className = 'px-btn px-btn-dark px-5 py-3 text-[10px] whitespace-nowrap';
         lobbyBtn.textContent = '👁 MODO STREAMER: OFF';
         if (lobbyIcon) lobbyIcon.textContent = '👁';
         if (lobbyHint) lobbyHint.textContent = 'Actívalo antes de mostrar tu pantalla para ocultar códigos y contraseñas.';
         actionTexts.forEach(el => el.textContent = 'Ocultar');
         shortLabels.forEach(el => el.textContent = 'OFF');
-        secretInputs.forEach(el => {
-          el.type = 'text';
-          el.classList.remove('streamer-masked');
-        });
+        secretInputs.forEach(el => { el.type = 'text'; el.classList.remove('streamer-masked'); });
         secretTexts.forEach(el => el.classList.remove('streamer-masked'));
       }
     }
 
     // ======================================================
-    // LOBBY: CREAR Y UNIRSE A SALA
+    // 5. FIREBASE: CREAR / UNIRSE / ESCUCHAR SALA
     // ======================================================
-    function createRoom() {
-      const name = document.getElementById('createRoomName').value.trim() || 'Rosca del Canal';
-      const adminPass = document.getElementById('createAdminPass').value.trim() || 'REY2026';
-      const inviteCode = document.getElementById('createInviteCode').value.trim() || 'ROSCA-77';
-      const sliceCount = parseInt(document.getElementById('createSliceCount').value, 10);
-      const monitoCount = parseInt(document.getElementById('createMonitoCount').value, 10);
-
-      state.room = { name, adminPass, inviteCode, sliceCount, monitoCount, phase: 'decorate', decorationLocked: false };
-      initSlices();
-      enterRoom('admin');
-      soundSaved();
-      showToast(`¡Sala "${name}" lista!`);
+    function sanitizeRoomCode(code) {
+      return (code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     }
 
-    function joinRoom() {
-      const username = document.getElementById('joinUsername').value.trim() || 'Invitado';
-      const code = document.getElementById('joinInviteCode').value.trim();
-      if (code.toUpperCase() !== state.room.inviteCode.toUpperCase()) {
-        soundCut();
-        showToast('Código de invitación incorrecto');
+    function generateFreshSlices(totalSlices, totalMonitos) {
+      const slices = {};
+      for (let i = 0; i < totalSlices; i++) {
+        slices[i] = {
+          id: i,
+          owner: null,
+          ingredients: [],
+          cutBy: null,
+          hasMonito: false,
+          cutAt: null
+        };
+      }
+      const indices = Array.from({ length: totalSlices }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      for (let k = 0; k < Math.min(totalMonitos, totalSlices); k++) {
+        slices[indices[k]].hasMonito = true;
+      }
+      return slices;
+    }
+
+    async function createRoom() {
+      const adminName = document.getElementById('createAdminName').value.trim() || 'Admin';
+      const roomCode = sanitizeRoomCode(document.getElementById('createRoomCode').value);
+      const adminPassword = document.getElementById('createAdminPass').value.trim() || 'REY2026';
+      const totalSlices = parseInt(document.getElementById('createSliceCount').value, 10);
+      const totalMonitos = parseInt(document.getElementById('createMonitoCount').value, 10);
+
+      if (!roomCode) {
+        showToast('Escribe un código de sala válido');
         return;
       }
-      if (state.slices.length === 0) initSlices();
-      state.currentUser = username;
-      document.getElementById('activeUserInput').value = username;
-      enterRoom('user');
-      soundSaved();
-      showToast(`¡Bienvenido @${username}!`);
+
+      const initialData = {
+        adminPassword,
+        phase: 'decorar',
+        decorLocked: false,
+        totalSlices,
+        totalMonitos,
+        monitoConfig: { ...DEFAULT_MONITO },
+        slices: generateFreshSlices(totalSlices, totalMonitos),
+        losers: [],
+        survivors: [],
+        updatedAt: Date.now()
+      };
+
+      try {
+        await db.ref(`rooms/${roomCode}`).set(initialData);
+        appState.username = adminName;
+        appState.isAdmin = true;
+        enterRoom(roomCode);
+        soundSaved();
+        showToast(`¡Sala ${roomCode} creada en vivo!`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error al crear sala en Firebase');
+      }
     }
 
-    function enterRoom(role) {
-      state.inRoom = true;
-      state.role = role;
+    async function joinRoom() {
+      const username = document.getElementById('joinUsername').value.trim() || 'Invitado';
+      const roomCode = sanitizeRoomCode(document.getElementById('joinRoomCode').value);
+      const adminPassInput = document.getElementById('joinAdminPass').value.trim();
+
+      if (!roomCode) {
+        showToast('Ingresa el código de la sala');
+        return;
+      }
+
+      try {
+        const snap = await db.ref(`rooms/${roomCode}`).once('value');
+        if (!snap.exists()) {
+          soundCut();
+          showToast(`No existe la sala "${roomCode}"`);
+          return;
+        }
+        const data = snap.val();
+        appState.username = username;
+        appState.isAdmin = (adminPassInput !== '' && adminPassInput === data.adminPassword);
+
+        if (adminPassInput !== '' && !appState.isAdmin) {
+          showToast('Contraseña Admin incorrecta, entrando como invitado');
+        } else {
+          showToast(appState.isAdmin ? `Entraste como ADMIN` : `¡Bienvenido @${username}!`);
+        }
+
+        enterRoom(roomCode);
+        soundSaved();
+      } catch (err) {
+        console.error(err);
+        showToast('Error al conectar con la sala');
+      }
+    }
+
+    function enterRoom(roomCode) {
+      if (appState.roomRef) appState.roomRef.off();
+
+      appState.roomCode = roomCode;
+      appState.roomRef = db.ref(`rooms/${roomCode}`);
+
       document.getElementById('lobbyScreen').classList.add('hidden');
       document.getElementById('topBar').classList.remove('hidden');
-      document.getElementById('headerRoomName').textContent = state.room.name.toUpperCase();
-      applyStreamerModeUI();
-      switchRoleView(role);
+      document.getElementById('roomMain').classList.remove('hidden');
+      document.getElementById('headerRoomTitle').textContent = `SALA: ${roomCode}`;
+      document.getElementById('headerUserBadge').textContent = `@${appState.username}${appState.isAdmin ? ' (ADMIN)' : ''}`;
+
+      if (appState.isAdmin) {
+        document.getElementById('adminNavBar').classList.remove('hidden');
+        switchAdminTab('rosca');
+      } else {
+        document.getElementById('adminNavBar').classList.add('hidden');
+        document.getElementById('adminControlPanel').classList.add('hidden');
+        document.getElementById('adminMonitoPanel').classList.add('hidden');
+        document.getElementById('roscaBoardPanel').classList.remove('hidden');
+      }
+
+      // Escuchar cambios en tiempo real
+      appState.roomRef.on('value', (snap) => {
+        if (!snap.exists()) return;
+        appState.roomData = snap.val();
+        renderEverything();
+      });
     }
 
     function returnToLobby() {
       soundClick();
-      state.inRoom = false;
-      document.getElementById('topBar').classList.add('hidden');
-      document.getElementById('adminView').classList.add('hidden');
-      document.getElementById('userView').classList.add('hidden');
-      document.getElementById('lobbyScreen').classList.remove('hidden');
-    }
-
-    function switchRoleView(role) {
-      soundClick();
-      state.role = role;
-      const adminBtn = document.getElementById('roleBtnAdmin');
-      const userBtn = document.getElementById('roleBtnUser');
-
-      if (role === 'admin') {
-        adminBtn.className = 'px-btn px-btn-gold px-2.5 py-1.5 text-[9px]';
-        userBtn.className = 'px-btn px-btn-dark px-2.5 py-1.5 text-[9px]';
-        document.getElementById('adminView').classList.remove('hidden');
-        document.getElementById('userView').classList.add('hidden');
-        switchAdminTab(state.adminTab);
-      } else {
-        userBtn.className = 'px-btn px-btn-green px-2.5 py-1.5 text-[9px]';
-        adminBtn.className = 'px-btn px-btn-dark px-2.5 py-1.5 text-[9px]';
-        document.getElementById('adminView').classList.add('hidden');
-        document.getElementById('userView').classList.remove('hidden');
-        renderMainRosca();
+      if (appState.roomRef) {
+        appState.roomRef.off();
+        appState.roomRef = null;
       }
-      updatePhaseBadges();
+      appState.roomCode = null;
+      appState.roomData = null;
+      document.getElementById('topBar').classList.add('hidden');
+      document.getElementById('roomMain').classList.add('hidden');
+      document.getElementById('lobbyScreen').classList.remove('hidden');
     }
 
     function switchAdminTab(tab) {
       soundClick();
-      state.adminTab = tab;
-      const tMonito = document.getElementById('adminTabMonito');
-      const tControl = document.getElementById('adminTabControl');
-      if (tab === 'monito') {
-        tMonito.className = 'px-btn px-btn-gold px-3 py-2 text-[10px]';
-        tControl.className = 'px-btn px-btn-dark px-3 py-2 text-[10px]';
-        document.getElementById('adminMonitoPanel').classList.remove('hidden');
-        document.getElementById('adminControlPanel').classList.add('hidden');
-      } else {
-        tControl.className = 'px-btn px-btn-gold px-3 py-2 text-[10px]';
-        tMonito.className = 'px-btn px-btn-dark px-3 py-2 text-[10px]';
-        document.getElementById('adminMonitoPanel').classList.add('hidden');
+      appState.adminTab = tab;
+      const bRosca = document.getElementById('tabBtnRosca');
+      const bControl = document.getElementById('tabBtnControl');
+      const bMonito = document.getElementById('tabBtnMonito');
+
+      bRosca.className = 'px-btn px-btn-dark px-3 py-2 text-[9px]';
+      bControl.className = 'px-btn px-btn-dark px-3 py-2 text-[9px]';
+      bMonito.className = 'px-btn px-btn-dark px-3 py-2 text-[9px]';
+
+      document.getElementById('roscaBoardPanel').classList.add('hidden');
+      document.getElementById('adminControlPanel').classList.add('hidden');
+      document.getElementById('adminMonitoPanel').classList.add('hidden');
+
+      if (tab === 'rosca') {
+        bRosca.className = 'px-btn px-btn-green px-3 py-2 text-[9px]';
+        document.getElementById('roscaBoardPanel').classList.remove('hidden');
+      } else if (tab === 'control') {
+        bControl.className = 'px-btn px-btn-gold px-3 py-2 text-[9px]';
         document.getElementById('adminControlPanel').classList.remove('hidden');
-        renderAdminControlPanel();
+      } else {
+        bMonito.className = 'px-btn px-btn-gold px-3 py-2 text-[9px]';
+        document.getElementById('adminMonitoPanel').classList.remove('hidden');
       }
     }
 
+    // ======================================================
+    // 6. ACCIONES DE ADMIN (SINCRONIZADAS CON FIREBASE)
+    // ======================================================
     function setGamePhase(phase) {
+      if (!appState.isAdmin || !appState.roomRef) return;
       soundSaved();
-      state.room.phase = phase;
-      updatePhaseBadges();
-      renderAdminControlPanel();
-      renderMainRosca();
-      showToast(phase === 'decorate' ? 'FASE: DECORACION' : 'FASE: ¡PARTIR EN VIVO!');
-    }
-
-    function updatePhaseBadges() {
-      document.getElementById('headerPhaseBadge').textContent =
-        state.room.phase === 'decorate' ? 'FASE: DECORACION' : 'FASE: PARTIR EN VIVO';
-    }
-
-    // ======================================================
-    // INICIALIZACION DE REBANADAS
-    // ======================================================
-    function initSlices() {
-      state.slices = [];
-      for (let i = 0; i < state.room.sliceCount; i++) {
-        state.slices.push({
-          index: i,
-          number: i + 1,
-          owner: null,
-          toppings: [],
-          hasMonito: false,
-          cut: false,
-          cutBy: null
-        });
-      }
-      const indices = Array.from({ length: state.room.sliceCount }, (_, i) => i);
-      for (let i = indices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [indices[i], indices[j]] = [indices[j], indices[i]];
-      }
-      for (let k = 0; k < Math.min(state.room.monitoCount, state.room.sliceCount); k++) {
-        state.slices[indices[k]].hasMonito = true;
-      }
-      state.tamalesList = [];
-      state.survivorsList = [];
-    }
-
-    function resetRoomRosca() {
-      soundSaved();
-      state.room.decorationLocked = false;
-      initSlices();
-      renderAdminControlPanel();
-      renderMainRosca();
-      showToast('Sala reiniciada desde cero con nuevos monitos ocultos');
-    }
-
-    function newRoundSameDesign() {
-      soundSaved();
-      // Restaura rebanadas cortadas, conserva dueños e ingredientes y re-esconde monitos en secreto
-      state.slices.forEach(s => {
-        s.cut = false;
-        s.cutBy = null;
-        s.hasMonito = false;
-      });
-      const indices = Array.from({ length: state.room.sliceCount }, (_, i) => i);
-      for (let i = indices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [indices[i], indices[j]] = [indices[j], indices[i]];
-      }
-      for (let k = 0; k < Math.min(state.room.monitoCount, state.room.sliceCount); k++) {
-        state.slices[indices[k]].hasMonito = true;
-      }
-      state.tamalesList = [];
-      state.survivorsList = [];
-      renderAdminControlPanel();
-      renderMainRosca();
-      showToast('¡Nueva ronda iniciada! Mismo diseño, nuevos monitos ocultos.');
+      appState.roomRef.update({ phase, updatedAt: Date.now() });
+      showToast(phase === 'decorar' ? 'FASE: DECORACION' : 'FASE: ¡PARTIR EN VIVO!');
     }
 
     function toggleLockDecoration() {
+      if (!appState.isAdmin || !appState.roomRef || !appState.roomData) return;
       soundClick();
-      state.room.decorationLocked = !state.room.decorationLocked;
-      if (state.room.decorationLocked) {
-        closeSliceEditor();
+      const next = !appState.roomData.decorLocked;
+      appState.roomRef.update({ decorLocked: next, updatedAt: Date.now() });
+      if (next) closeSliceEditor();
+      showToast(next ? '🔒 Decoración bloqueada para todos' : '🔓 Decoración desbloqueada');
+    }
+
+    function newRoundSameDesign() {
+      if (!appState.isAdmin || !appState.roomRef || !appState.roomData) return;
+      soundSaved();
+      const data = appState.roomData;
+      const total = data.totalSlices || 12;
+      const monitos = data.totalMonitos || 3;
+      const updatedSlices = {};
+
+      for (let i = 0; i < total; i++) {
+        const s = (data.slices && data.slices[i]) ? data.slices[i] : { id: i, owner: null, ingredients: [] };
+        updatedSlices[i] = {
+          id: i,
+          owner: s.owner || null,
+          ingredients: s.ingredients || [],
+          cutBy: null,
+          hasMonito: false,
+          cutAt: null
+        };
       }
-      renderAdminControlPanel();
-      renderMainRosca();
-      showToast(state.room.decorationLocked
-        ? '🔒 Decoración bloqueada para todos'
-        : '🔓 Decoración desbloqueada');
+
+      const indices = Array.from({ length: total }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      for (let k = 0; k < Math.min(monitos, total); k++) {
+        updatedSlices[indices[k]].hasMonito = true;
+      }
+
+      appState.roomRef.update({
+        slices: updatedSlices,
+        losers: [],
+        survivors: [],
+        updatedAt: Date.now()
+      });
+      showToast('🔄 Nueva ronda iniciada (mismo diseño, nuevos monitos)');
+    }
+
+    function resetRoomRosca() {
+      if (!appState.isAdmin || !appState.roomRef || !appState.roomData) return;
+      soundSaved();
+      const total = appState.roomData.totalSlices || 12;
+      const monitos = appState.roomData.totalMonitos || 3;
+      appState.roomRef.update({
+        phase: 'decorar',
+        decorLocked: false,
+        slices: generateFreshSlices(total, monitos),
+        losers: [],
+        survivors: [],
+        updatedAt: Date.now()
+      });
+      showToast('🗑️ Sala reiniciada desde cero');
     }
 
     function adminReleaseSlice(idx) {
+      if (!appState.isAdmin || !appState.roomRef) return;
       soundClick();
-      const s = state.slices[idx];
-      s.owner = null;
-      s.toppings = [];
-      s.cut = false;
-      s.cutBy = null;
-      renderAdminControlPanel();
+      appState.roomRef.child(`slices/${idx}`).update({
+        owner: null,
+        ingredients: [],
+        cutBy: null,
+        cutAt: null
+      });
+      showToast(`Rebanada #${idx + 1} liberada`);
+    }
+
+    function copyInviteLink() {
+      soundClick();
+      const url = `${window.location.origin}${window.location.pathname}?sala=${appState.roomCode}`;
+      const el = document.createElement('textarea');
+      el.value = url;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      showToast('📋 Link de invitación copiado');
+    }
+
+    // ======================================================
+    // 7. RENDERIZADO GENERAL DESDE FIREBASE
+    // ======================================================
+    function renderEverything() {
+      if (!appState.roomData) return;
+      const data = appState.roomData;
+
+      document.getElementById('headerPhaseBadge').textContent =
+        data.phase === 'decorar' ? 'FASE: DECORACION' : 'FASE: PARTIR EN VIVO';
+
+      applyStreamerModeUI();
+      refreshCreatorPreview();
       renderMainRosca();
-      showToast(`Pedazo #${s.number} liberado`);
+      if (appState.isAdmin) renderAdminControlPanel();
+    }
+
+    function getSlicesArray() {
+      if (!appState.roomData) return [];
+      const total = appState.roomData.totalSlices || 12;
+      const arr = [];
+      for (let i = 0; i < total; i++) {
+        const s = (appState.roomData.slices && appState.roomData.slices[i])
+          ? appState.roomData.slices[i]
+          : { id: i, owner: null, ingredients: [], cutBy: null, hasMonito: false };
+        arr.push({
+          ...s,
+          id: i,
+          number: i + 1,
+          ingredients: Array.isArray(s.ingredients) ? s.ingredients : []
+        });
+      }
+      return arr;
     }
 
     function renderAdminControlPanel() {
+      const data = appState.roomData;
+      const slices = getSlicesArray();
+
       const bDec = document.getElementById('btnPhaseDecorate');
       const bPlay = document.getElementById('btnPhasePlay');
-      if (bDec && bPlay) {
-        if (state.room.phase === 'decorate') {
-          bDec.className = 'px-btn px-btn-gold w-full py-3 px-3 text-[10px] flex justify-between items-center';
-          bPlay.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
-        } else {
-          bDec.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
-          bPlay.className = 'px-btn px-btn-green w-full py-3 px-3 text-[10px] flex justify-between items-center';
-        }
+      if (data.phase === 'decorar') {
+        bDec.className = 'px-btn px-btn-gold w-full py-3 px-3 text-[10px] flex justify-between items-center';
+        bPlay.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
+        document.getElementById('lblDecorActive').textContent = 'ACTIVA';
+        document.getElementById('lblPlayActive').textContent = 'OFF';
+      } else {
+        bDec.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
+        bPlay.className = 'px-btn px-btn-green w-full py-3 px-3 text-[10px] flex justify-between items-center';
+        document.getElementById('lblDecorActive').textContent = 'OFF';
+        document.getElementById('lblPlayActive').textContent = 'ACTIVA';
       }
 
       const bLock = document.getElementById('btnToggleLockDecorate');
-      if (bLock) {
-        bLock.className = state.room.decorationLocked
-          ? 'px-btn px-btn-gold w-full py-2.5 text-[9px]'
-          : 'px-btn px-btn-dark w-full py-2.5 text-[9px]';
-        bLock.textContent = state.room.decorationLocked
-          ? '🔓 DESBLOQUEAR DECORACION'
-          : '🔒 BLOQUEAR DECORACION';
-      }
+      bLock.className = data.decorLocked
+        ? 'px-btn px-btn-gold w-full py-2.5 text-[9px]'
+        : 'px-btn px-btn-dark w-full py-2.5 text-[9px]';
+      bLock.textContent = data.decorLocked ? '🔓 DESBLOQUEAR DECORACION' : '🔒 BLOQUEAR DECORACION';
 
-      const claimed = state.slices.filter(s => s.owner).length;
-      const remainingMonitos = state.slices.filter(s => !s.cut && s.hasMonito).length;
-      document.getElementById('adminSlicesSummary').textContent = `${claimed} / ${state.room.sliceCount}`;
-      const monitoSum = document.getElementById('adminMonitosHiddenSummary');
-      if (monitoSum) monitoSum.textContent = `Monitos ocultos: ${remainingMonitos} / ${state.room.monitoCount}`;
+      const claimed = slices.filter(s => s.owner).length;
+      const remainingMonitos = slices.filter(s => !s.cutBy && s.hasMonito).length;
 
-      document.getElementById('adminSlicesTable').innerHTML = state.slices.map(s => `
+      document.getElementById('adminSlicesSummary').textContent = `${claimed} / ${data.totalSlices}`;
+      // CERO SPOILERS: solo se muestra la cantidad restante, jamás dónde están
+      document.getElementById('adminMonitosHiddenSummary').textContent =
+        `Monitos ocultos: ${remainingMonitos} / ${data.totalMonitos}`;
+
+      document.getElementById('adminSlicesTable').innerHTML = slices.map(s => `
         <div class="pixel-inset px-3 py-2 flex items-center justify-between text-lg">
           <div class="flex items-center flex-wrap gap-2">
             <span class="text-[#fcd34d] font-bold">#${s.number}</span>
             <span class="${s.owner ? 'text-white' : 'text-[#78716c]'}">${s.owner ? `@${s.owner}` : 'Libre'}</span>
-            <span class="text-base text-[#a8a29e]">(${s.toppings.length} ing)</span>
-            ${s.cut ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${s.cutBy}</span>` : ''}
+            <span class="text-base text-[#a8a29e]">(${s.ingredients.length} ing)</span>
+            ${s.cutBy ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${s.cutBy}</span>` : ''}
           </div>
-          ${(s.owner || s.cut) ? `<button onclick="adminReleaseSlice(${s.index})" class="px-btn px-btn-rose px-2 py-1 text-[8px]">LIBERAR</button>` : ''}
+          ${(s.owner || s.cutBy) ? `<button onclick="adminReleaseSlice(${s.id})" class="px-btn px-btn-rose px-2 py-1 text-[8px]">LIBERAR</button>` : ''}
         </div>
       `).join('');
     }
 
     // ======================================================
-    // PIXEL ART MONITO (CRISP 24x24 GRID)
+    // 8. CREADOR DE MONITOS 24x24 PIXEL ART
     // ======================================================
-    function renderMonitoSVG(cfg = state.monito) {
-      const colorObj = MONITO_OPTIONS.color.find(c => c.id === cfg.color) || MONITO_OPTIONS.color[0];
+    function renderMonitoSVG(cfg) {
+      const m = cfg || appState.roomData?.monitoConfig || DEFAULT_MONITO;
+      const colorObj = MONITO_OPTIONS.color.find(c => c.id === m.color) || MONITO_OPTIONS.color[0];
       const b = colorObj.hex;
       const s = colorObj.shadow;
 
       let cape = '';
-      if (cfg.outfit === 'capa') {
+      if (m.outfit === 'capa') {
         cape = `<rect x="6" y="13" width="12" height="8" fill="#b91c1c"/>
                 <rect x="5" y="15" width="14" height="6" fill="#991b1b"/>
                 <rect x="7" y="12" width="10" height="1" fill="#fcd34d"/>`;
       }
 
       let outfit = '';
-      if (cfg.outfit === 'panal') {
+      if (m.outfit === 'panal') {
         outfit = `<rect x="8" y="17" width="8" height="3" fill="#ffffff"/>
                   <rect x="9" y="18" width="6" height="2" fill="#e2e8f0"/>
                   <rect x="8" y="17" width="1" height="1" fill="#94a3b8"/>
                   <rect x="15" y="17" width="1" height="1" fill="#94a3b8"/>`;
-      } else if (cfg.outfit === 'hoodie') {
+      } else if (m.outfit === 'hoodie') {
         outfit = `<rect x="8" y="13" width="8" height="6" fill="#dc2626"/>
                   <rect x="7" y="14" width="1" height="4" fill="#991b1b"/>
                   <rect x="16" y="14" width="1" height="4" fill="#991b1b"/>
                   <rect x="11" y="13" width="2" height="6" fill="#7f1d1d"/>`;
-      } else if (cfg.outfit === 'bufanda') {
+      } else if (m.outfit === 'bufanda') {
         outfit = `<rect x="8" y="12" width="8" height="2" fill="#16a34a"/>
                   <rect x="13" y="13" width="2" height="5" fill="#15803d"/>
                   <rect x="13" y="17" width="2" height="1" fill="#22c55e"/>`;
       }
 
       let face = '';
-      if (cfg.face === 'tierno') {
+      if (m.face === 'tierno') {
         face = `<rect x="9" y="8" width="2" height="2" fill="#0f172a"/>
                 <rect x="13" y="8" width="2" height="2" fill="#0f172a"/>
                 <rect x="9" y="8" width="1" height="1" fill="#ffffff"/>
@@ -1205,12 +1285,12 @@
                 <rect x="8" y="10" width="1" height="1" fill="#fb7185"/>
                 <rect x="15" y="10" width="1" height="1" fill="#fb7185"/>
                 <rect x="11" y="10" width="2" height="1" fill="#0f172a"/>`;
-      } else if (cfg.face === 'guino') {
+      } else if (m.face === 'guino') {
         face = `<rect x="9" y="8" width="2" height="2" fill="#0f172a"/>
                 <rect x="9" y="8" width="1" height="1" fill="#ffffff"/>
                 <rect x="13" y="9" width="2" height="1" fill="#0f172a"/>
                 <rect x="11" y="10" width="2" height="1" fill="#0f172a"/>`;
-      } else if (cfg.face === 'lentes') {
+      } else if (m.face === 'lentes') {
         face = `<rect x="7" y="7" width="10" height="3" fill="#09090b"/>
                 <rect x="8" y="8" width="3" height="2" fill="#18181b"/>
                 <rect x="13" y="8" width="3" height="2" fill="#18181b"/>
@@ -1226,22 +1306,22 @@
       }
 
       let hat = '';
-      if (cfg.hat === 'corona') {
+      if (m.hat === 'corona') {
         hat = `<rect x="8" y="3" width="8" height="2" fill="#f59e0b"/>
                <rect x="8" y="1" width="2" height="2" fill="#fcd34d"/>
                <rect x="11" y="0" width="2" height="3" fill="#fcd34d"/>
                <rect x="14" y="1" width="2" height="2" fill="#fcd34d"/>
                <rect x="11" y="3" width="2" height="1" fill="#e11d48"/>`;
-      } else if (cfg.hat === 'navidad') {
+      } else if (m.hat === 'navidad') {
         hat = `<rect x="7" y="3" width="10" height="2" fill="#ffffff"/>
                <rect x="8" y="1" width="7" height="2" fill="#dc2626"/>
                <rect x="14" y="2" width="3" height="2" fill="#dc2626"/>
                <rect x="16" y="3" width="2" height="2" fill="#ffffff"/>`;
-      } else if (cfg.hat === 'gorra') {
+      } else if (m.hat === 'gorra') {
         hat = `<rect x="7" y="3" width="10" height="2" fill="#22c55e"/>
                <rect x="8" y="1" width="8" height="2" fill="#16a34a"/>
                <rect x="13" y="4" width="6" height="1" fill="#15803d"/>`;
-      } else if (cfg.hat === 'audifonos') {
+      } else if (m.hat === 'audifonos') {
         hat = `<rect x="7" y="2" width="10" height="2" fill="#53fc18"/>
                <rect x="5" y="5" width="2" height="5" fill="#1e293b"/>
                <rect x="17" y="5" width="2" height="5" fill="#1e293b"/>
@@ -1250,39 +1330,35 @@
       }
 
       let hand = '';
-      if (cfg.hand === 'control') {
+      if (m.hand === 'control') {
         hand = `<rect x="17" y="13" width="5" height="3" fill="#334155"/>
                 <rect x="18" y="14" width="1" height="1" fill="#53fc18"/>
                 <rect x="20" y="14" width="1" height="1" fill="#fb7185"/>`;
-      } else if (cfg.hand === 'chocolate') {
+      } else if (m.hand === 'chocolate') {
         hand = `<rect x="17" y="13" width="4" height="4" fill="#9a3412"/>
                 <rect x="21" y="14" width="1" height="2" fill="#9a3412"/>
                 <rect x="18" y="12" width="2" height="1" fill="#fef3c7"/>`;
-      } else if (cfg.hand === 'tamal') {
+      } else if (m.hand === 'tamal') {
         hand = `<rect x="17" y="13" width="5" height="4" fill="#d9f99d"/>
                 <rect x="19" y="13" width="1" height="4" fill="#65a30d"/>`;
-      } else if (cfg.hand === 'espada') {
+      } else if (m.hand === 'espada') {
         hand = `<rect x="19" y="6" width="2" height="7" fill="#e2e8f0"/>
                 <rect x="18" y="13" width="4" height="1" fill="#fcd34d"/>
                 <rect x="19" y="14" width="2" height="3" fill="#78350f"/>`;
       }
 
       return `<svg viewBox="0 0 24 24" shape-rendering="crispEdges" class="w-full h-full">
-        <!-- Sombra pixel -->
         <rect x="7" y="22" width="10" height="1" fill="#0d0812" opacity="0.5"/>
         ${cape}
-        <!-- Brazos y piernas -->
         <rect x="6" y="14" width="2" height="4" fill="${s}"/>
         <rect x="16" y="14" width="2" height="4" fill="${s}"/>
         <rect x="8" y="19" width="3" height="3" fill="${b}"/>
         <rect x="13" y="19" width="3" height="3" fill="${b}"/>
         <rect x="8" y="21" width="3" height="1" fill="${s}"/>
         <rect x="13" y="21" width="3" height="1" fill="${s}"/>
-        <!-- Torso -->
         <rect x="8" y="13" width="8" height="7" fill="${b}"/>
         <rect x="8" y="19" width="8" height="1" fill="${s}"/>
         ${outfit}
-        <!-- Cabeza -->
         <rect x="7" y="5" width="10" height="8" fill="${b}"/>
         <rect x="8" y="4" width="8" height="1" fill="${b}"/>
         <rect x="8" y="12" width="8" height="1" fill="${s}"/>
@@ -1304,89 +1380,58 @@
           <button onclick="setMonitoOption('${group}','${item.id}')" data-opt-group="${group}" data-opt-id="${item.id}"
                   class="px-btn px-2.5 py-1.5 text-[9px]">${item.label}</button>`).join('');
       });
-      refreshCreatorPreview();
     }
 
     function setMonitoOption(group, id) {
+      if (!appState.isAdmin || !appState.roomRef) return;
       soundClick();
-      state.monito[group] = id;
-      refreshCreatorPreview();
+      appState.roomRef.child(`monitoConfig/${group}`).set(id);
     }
 
     function refreshCreatorPreview() {
-      document.getElementById('creatorMonitoPreview').innerHTML = renderMonitoSVG();
+      const cfg = appState.roomData?.monitoConfig || DEFAULT_MONITO;
+      document.getElementById('creatorMonitoPreview').innerHTML = renderMonitoSVG(cfg);
       document.querySelectorAll('[data-opt-group]').forEach(btn => {
         const g = btn.getAttribute('data-opt-group');
         const id = btn.getAttribute('data-opt-id');
-        btn.className = (state.monito[g] === id)
+        btn.className = (cfg[g] === id)
           ? 'px-btn px-btn-gold px-2.5 py-1.5 text-[9px] flex items-center gap-1.5'
           : 'px-btn px-btn-dark px-2.5 py-1.5 text-[9px] flex items-center gap-1.5';
       });
     }
 
     // ======================================================
-    // INGREDIENTES PIXEL ART (SVG RECT)
+    // 9. INGREDIENTES & ROSCA EN PLATO DE TALAVERA
     // ======================================================
     function toppingSvgShape(type, x, y, scale = 1, angle = 0) {
       const tr = `translate(${x}, ${y}) rotate(${angle}) scale(${scale})`;
       if (type === 'azucar_blanca') {
-        return `<g transform="${tr}">
-          <rect x="-14" y="-8" width="28" height="16" fill="#f8fafc"/>
-          <rect x="-10" y="-10" width="20" height="20" fill="#f8fafc"/>
-          <rect x="-8" y="-4" width="4" height="4" fill="#e2e8f0"/>
-          <rect x="4" y="2" width="4" height="4" fill="#e2e8f0"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-14" y="-8" width="28" height="16" fill="#f8fafc"/><rect x="-10" y="-10" width="20" height="20" fill="#f8fafc"/><rect x="-8" y="-4" width="4" height="4" fill="#e2e8f0"/></g>`;
       }
       if (type === 'azucar_rosa') {
-        return `<g transform="${tr}">
-          <rect x="-14" y="-8" width="28" height="16" fill="#f472b6"/>
-          <rect x="-10" y="-10" width="20" height="20" fill="#f472b6"/>
-          <rect x="-8" y="-4" width="4" height="4" fill="#fbcfe8"/>
-          <rect x="4" y="2" width="4" height="4" fill="#db2777"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-14" y="-8" width="28" height="16" fill="#f472b6"/><rect x="-10" y="-10" width="20" height="20" fill="#f472b6"/><rect x="-8" y="-4" width="4" height="4" fill="#fbcfe8"/></g>`;
+      }
+      if (type === 'azucar_choco') {
+        return `<g transform="${tr}"><rect x="-14" y="-8" width="28" height="16" fill="#78350f"/><rect x="-10" y="-10" width="20" height="20" fill="#78350f"/><rect x="-8" y="-4" width="4" height="4" fill="#b45309"/></g>`;
       }
       if (type === 'ate_verde') {
-        return `<g transform="${tr}">
-          <rect x="-14" y="-6" width="28" height="12" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
-          <rect x="-10" y="-4" width="12" height="4" fill="#86efac"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-14" y="-6" width="28" height="12" fill="#22c55e" stroke="#14532d" stroke-width="2"/><rect x="-10" y="-4" width="12" height="4" fill="#86efac"/></g>`;
       }
       if (type === 'ate_rojo') {
-        return `<g transform="${tr}">
-          <rect x="-14" y="-6" width="28" height="12" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
-          <rect x="-10" y="-4" width="12" height="4" fill="#fca5a5"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-14" y="-6" width="28" height="12" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/><rect x="-10" y="-4" width="12" height="4" fill="#fca5a5"/></g>`;
       }
       if (type === 'ate_amarillo') {
-        return `<g transform="${tr}">
-          <rect x="-14" y="-6" width="28" height="12" fill="#eab308" stroke="#713f12" stroke-width="2"/>
-          <rect x="-10" y="-4" width="12" height="4" fill="#fef08a"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-14" y="-6" width="28" height="12" fill="#eab308" stroke="#713f12" stroke-width="2"/><rect x="-10" y="-4" width="12" height="4" fill="#fef08a"/></g>`;
       }
       if (type === 'higo') {
-        return `<g transform="${tr}">
-          <rect x="-8" y="-8" width="16" height="16" fill="#6b21a8" stroke="#3b0764" stroke-width="2"/>
-          <rect x="-4" y="-4" width="4" height="4" fill="#d8b4fe"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-8" y="-8" width="16" height="16" fill="#6b21a8" stroke="#3b0764" stroke-width="2"/><rect x="-4" y="-4" width="4" height="4" fill="#d8b4fe"/></g>`;
       }
       if (type === 'cereza') {
-        return `<g transform="${tr}">
-          <rect x="-7" y="-7" width="14" height="14" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
-          <rect x="-4" y="-4" width="4" height="4" fill="#fecaca"/>
-        </g>`;
-      }
-      if (type === 'nuez') {
-        return `<g transform="${tr}">
-          <rect x="-10" y="-6" width="20" height="12" fill="#92400e" stroke="#451a03" stroke-width="2"/>
-          <rect x="-6" y="-2" width="12" height="4" fill="#d97706"/>
-        </g>`;
+        return `<g transform="${tr}"><rect x="-7" y="-7" width="14" height="14" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/><rect x="-4" y="-4" width="4" height="4" fill="#fecaca"/></g>`;
       }
       return '';
     }
 
-    // ======================================================
-    // ROSCA PIXEL ART SOBRE PLATO DE TALAVERA
-    // ======================================================
     function polarToCartesian(cx, cy, r, angleDeg) {
       const rad = (angleDeg - 90) * Math.PI / 180.0;
       return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
@@ -1403,11 +1448,12 @@
 
     function renderMainRosca() {
       const svg = document.getElementById('mainRoscaSvg');
+      const data = appState.roomData;
+      const slices = getSlicesArray();
       const cx = 250, cy = 250, innerR = 92, outerR = 205;
-      const step = 360 / state.room.sliceCount;
-      const userLower = (state.currentUser || '').trim().toLowerCase();
+      const step = 360 / data.totalSlices;
+      const userLower = (appState.username || '').trim().toLowerCase();
 
-      // Pixel Talavera dots around plate rim
       let talaveraBlocks = '';
       for (let i = 0; i < 24; i++) {
         const pt = polarToCartesian(cx, cy, 228, i * 15);
@@ -1415,17 +1461,16 @@
       }
 
       let html = `
-        <!-- Plato de Talavera Pixel -->
         <circle cx="${cx}" cy="${cy}" r="244" fill="#0d0812"/>
         <circle cx="${cx}" cy="${cy}" r="238" fill="#f8fafc" stroke="#1e3a8a" stroke-width="6"/>
         <circle cx="${cx}" cy="${cy}" r="218" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/>
         ${talaveraBlocks}
         <circle cx="${cx}" cy="${cy}" r="82" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="4"/>
         <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#1e3a8a" font-size="14" font-family="Press Start 2P">ROSCA</text>
-        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="#b45309" font-size="16" font-family="VT323">${state.room.phase === 'decorate' ? 'DECORANDO' : 'EN VIVO'}</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="#b45309" font-size="16" font-family="VT323">${data.phase === 'decorar' ? 'DECORANDO' : 'EN VIVO'}</text>
       `;
 
-      state.slices.forEach((slice, i) => {
+      slices.forEach((slice, i) => {
         const startA = i * step + 1.0;
         const endA = (i + 1) * step - 1.0;
         const midA = (startA + endA) / 2;
@@ -1434,21 +1479,23 @@
         const numPos = polarToCartesian(cx, cy, 114, midA);
         const tagPos = polarToCartesian(cx, cy, 184, midA);
 
-        const isCut = state.room.phase === 'play' && slice.cut;
+        const isCut = data.phase === 'partir' && Boolean(slice.cutBy);
         const isMine = slice.owner && slice.owner.toLowerCase() === userLower;
 
         let toppingsSvg = '';
-        if (!isCut && slice.toppings.length > 0) {
-          slice.toppings.forEach(t => {
-            const r = innerR + 18 + (1 - t.ny) * (outerR - innerR - 36);
-            const ang = midA + t.nx * ((endA - startA) * 0.36);
+        if (!isCut && slice.ingredients.length > 0) {
+          slice.ingredients.forEach(t => {
+            const nx = Math.max(-1, Math.min(1, (t.x - 150) / 72));
+            const ny = Math.max(0, Math.min(1, (t.y - 55) / 200));
+            const r = innerR + 18 + (1 - ny) * (outerR - innerR - 36);
+            const ang = midA + nx * ((endA - startA) * 0.36);
             const pos = polarToCartesian(cx, cy, r, ang);
             toppingsSvg += toppingSvgShape(t.type, pos.x, pos.y, 0.56, midA);
           });
         }
 
         html += `
-          <g class="rosca-slice ${isCut ? 'slice-cut' : ''} ${state.room.phase === 'decorate' && isMine ? 'slice-mine' : ''}"
+          <g class="rosca-slice ${isCut ? 'slice-cut' : ''} ${data.phase === 'decorar' && isMine ? 'slice-mine' : ''}"
              onclick="handleMainSliceClick(${i})"
              onmouseenter="showSliceTooltip(event, ${i})"
              onmousemove="moveSliceTooltip(event)"
@@ -1470,12 +1517,15 @@
     }
 
     function handleMainSliceClick(index) {
-      const slice = state.slices[index];
-      const user = (state.currentUser || 'Invitado').trim();
-      const mySlice = state.slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
+      if (!appState.roomData || !appState.roomRef) return;
+      const data = appState.roomData;
+      const slices = getSlicesArray();
+      const slice = slices[index];
+      const user = (appState.username || 'Invitado').trim();
+      const mySlice = slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
 
-      if (state.room.phase === 'decorate') {
-        if (state.room.decorationLocked) {
+      if (data.phase === 'decorar') {
+        if (data.decorLocked) {
           soundCut();
           showToast('🔒 La decoración está bloqueada por el Admin.');
           return;
@@ -1486,17 +1536,28 @@
             showToast(`Rebanada #${slice.number} ocupada por @${slice.owner}`);
             return;
           }
-          soundSaved();
-          slice.owner = user;
-          renderMainRosca();
-          openSliceEditor(slice.index);
+          // Reclamo atómico con transacción para evitar que dos usuarios reclamen la misma a la vez
+          const sliceRef = appState.roomRef.child(`slices/${index}/owner`);
+          sliceRef.transaction((currentOwner) => {
+            if (currentOwner === null) return user;
+            return; // aborta si alguien ya la ganó
+          }, (err, committed) => {
+            if (committed) {
+              soundSaved();
+              showToast(`¡Reclamaste la rebanada #${slice.number}!`);
+              openSliceEditor(index);
+            } else {
+              soundCut();
+              showToast(`Alguien acaba de ganar la rebanada #${slice.number}`);
+            }
+          });
         } else {
-          if (slice.index !== mySlice.index) {
+          if (slice.id !== mySlice.id) {
             soundCut();
             showToast(`Solo puedes decorar tu pedazo #${mySlice.number}`);
             return;
           }
-          openSliceEditor(slice.index);
+          openSliceEditor(slice.id);
         }
       } else {
         attemptCutSlice(index);
@@ -1504,23 +1565,25 @@
     }
 
     function releaseMySlice() {
-      if (state.room.decorationLocked) {
+      if (!appState.roomData || !appState.roomRef) return;
+      if (appState.roomData.decorLocked) {
         soundCut();
         showToast('🔒 La decoración está bloqueada por el Admin.');
         return;
       }
-      const user = (state.currentUser || 'Invitado').trim().toLowerCase();
-      const mySlice = state.slices.find(s => s.owner && s.owner.toLowerCase() === user);
+      const user = (appState.username || 'Invitado').trim().toLowerCase();
+      const mySlice = getSlicesArray().find(s => s.owner && s.owner.toLowerCase() === user);
       if (!mySlice) return;
       soundClick();
-      mySlice.owner = null;
-      mySlice.toppings = [];
-      renderMainRosca();
+      appState.roomRef.child(`slices/${mySlice.id}`).update({
+        owner: null,
+        ingredients: []
+      });
       showToast(`Liberaste tu pedazo #${mySlice.number}`);
     }
 
     // ======================================================
-    // EDITOR PIXEL ART LIBRE
+    // 10. EDITOR PIXEL ART LIBRE DE REBANADA
     // ======================================================
     function initEditorPalette() {
       document.getElementById('editorPalette').innerHTML = INGREDIENTS.map(ing => `
@@ -1535,34 +1598,36 @@
 
     function selectEditorIngredient(id) {
       soundClick();
-      state.selectedIngredient = id;
+      appState.selectedIngredient = id;
       highlightEditorIngredient();
     }
 
     function highlightEditorIngredient() {
       document.querySelectorAll('.ed-ing-btn').forEach(btn => {
         const id = btn.getAttribute('data-ed-ing');
-        btn.className = (id === state.selectedIngredient)
+        btn.className = (id === appState.selectedIngredient)
           ? 'ed-ing-btn px-btn px-btn-gold px-2 py-2 text-[9px] flex items-center gap-1.5 text-left'
           : 'ed-ing-btn px-btn px-btn-dark px-2 py-2 text-[9px] flex items-center gap-1.5 text-left';
       });
     }
 
     function openMySliceEditor() {
-      if (state.room.decorationLocked) {
+      if (!appState.roomData) return;
+      if (appState.roomData.decorLocked) {
         soundCut();
         showToast('🔒 La decoración está bloqueada por el Admin.');
         return;
       }
-      const user = (state.currentUser || 'Invitado').trim().toLowerCase();
-      const mySlice = state.slices.find(s => s.owner && s.owner.toLowerCase() === user);
-      if (mySlice) openSliceEditor(mySlice.index);
+      const user = (appState.username || 'Invitado').trim().toLowerCase();
+      const mySlice = getSlicesArray().find(s => s.owner && s.owner.toLowerCase() === user);
+      if (mySlice) openSliceEditor(mySlice.id);
     }
 
     function openSliceEditor(index) {
-      state.editingSliceIndex = index;
-      const slice = state.slices[index];
-      state.tempToppings = slice.toppings.map(t => ({ ...t }));
+      const slice = getSlicesArray()[index];
+      if (!slice) return;
+      appState.editingSliceIndex = index;
+      appState.tempToppings = slice.ingredients.map(t => ({ ...t }));
       document.getElementById('editorSliceNumber').textContent = slice.number;
       document.getElementById('sliceEditorModal').classList.remove('hidden');
       document.getElementById('sliceEditorModal').classList.add('flex');
@@ -1584,7 +1649,7 @@
 
     function renderEditorToppings() {
       const layer = document.getElementById('editorToppingsLayer');
-      layer.innerHTML = state.tempToppings.map((t, idx) => `
+      layer.innerHTML = appState.tempToppings.map((t, idx) => `
         <g class="drag-topping" data-t-idx="${idx}"
            onmousedown="startDragTopping(event, ${idx})"
            ontouchstart="startDragTopping(event, ${idx})"
@@ -1594,49 +1659,50 @@
       `).join('');
     }
 
-    function startDragTopping(evt, idx) { evt.stopPropagation(); state.draggingIdx = idx; }
-    function removeTopping(evt, idx) { evt.stopPropagation(); soundClick(); state.tempToppings.splice(idx, 1); renderEditorToppings(); }
+    function startDragTopping(evt, idx) { evt.stopPropagation(); appState.draggingIdx = idx; }
+    function removeTopping(evt, idx) { evt.stopPropagation(); soundClick(); appState.tempToppings.splice(idx, 1); renderEditorToppings(); }
     function undoLastTopping() {
-      if (state.tempToppings.length === 0) {
+      if (appState.tempToppings.length === 0) {
         showToast('No hay ingredientes para deshacer');
         return;
       }
       soundClick();
-      state.tempToppings.pop();
+      appState.tempToppings.pop();
       renderEditorToppings();
     }
-    function clearEditorToppings() { soundClick(); state.tempToppings = []; renderEditorToppings(); }
+    function clearEditorToppings() { soundClick(); appState.tempToppings = []; renderEditorToppings(); }
 
     function saveSliceDesign() {
-      if (state.editingSliceIndex === null) return;
-      const slice = state.slices[state.editingSliceIndex];
-      slice.toppings = state.tempToppings.map(t => ({
-        type: t.type, x: t.x, y: t.y,
-        nx: Math.max(-1, Math.min(1, (t.x - 150) / 72)),
-        ny: Math.max(0, Math.min(1, (t.y - 55) / 200))
+      if (appState.editingSliceIndex === null || !appState.roomRef) return;
+      const idx = appState.editingSliceIndex;
+      const payload = appState.tempToppings.map((t, k) => ({
+        id: `${Date.now()}_${k}`,
+        type: t.type,
+        x: Math.round(t.x),
+        y: Math.round(t.y)
       }));
+      appState.roomRef.child(`slices/${idx}/ingredients`).set(payload);
       soundSaved();
       closeSliceEditor();
-      renderMainRosca();
-      showToast(`Diseño guardado en pedazo #${slice.number}`);
+      showToast(`Diseño guardado en pedazo #${idx + 1}`);
     }
 
     function setupEditorInteractions() {
       const svg = document.getElementById('sliceEditorSvg');
       svg.addEventListener('click', (evt) => {
-        if (state.draggingIdx !== null) return;
+        if (appState.draggingIdx !== null) return;
         const p = getSvgPoint(evt, svg);
         if (p.x < 70 || p.x > 230 || p.y < 45 || p.y > 265) return;
         soundDrop();
-        state.tempToppings.push({ type: state.selectedIngredient, x: p.x, y: p.y });
+        appState.tempToppings.push({ type: appState.selectedIngredient, x: p.x, y: p.y });
         renderEditorToppings();
       });
 
       const onMove = (evt) => {
-        if (state.draggingIdx === null) return;
+        if (appState.draggingIdx === null) return;
         evt.preventDefault();
         const p = getSvgPoint(evt, svg);
-        const t = state.tempToppings[state.draggingIdx];
+        const t = appState.tempToppings[appState.draggingIdx];
         if (t) {
           t.x = Math.max(70, Math.min(230, p.x));
           t.y = Math.max(45, Math.min(265, p.y));
@@ -1645,7 +1711,7 @@
       };
 
       const onUp = () => {
-        if (state.draggingIdx !== null) setTimeout(() => { state.draggingIdx = null; }, 20);
+        if (appState.draggingIdx !== null) setTimeout(() => { appState.draggingIdx = null; }, 20);
       };
 
       window.addEventListener('mousemove', onMove);
@@ -1654,33 +1720,47 @@
       window.addEventListener('touchend', onUp);
     }
 
-    function autoDecorateDemo() {
-      soundSaved();
-      const users = ['ElTioJuan', 'Maria_GG', 'Carlos99', 'SofiKick'];
-      const demoTypes = ['azucar_blanca', 'azucar_rosa', 'ate_verde', 'ate_rojo', 'ate_amarillo', 'higo', 'cereza', 'nuez'];
-      state.slices.forEach((s, idx) => {
-        s.owner = users[idx % users.length];
-        s.toppings = [
-          { type: demoTypes[idx % demoTypes.length], x: 150, y: 118, nx: 0, ny: 0.31 },
-          { type: demoTypes[(idx + 3) % demoTypes.length], x: 128, y: 175, nx: -0.3, ny: 0.6 },
-          { type: 'cereza', x: 172, y: 192, nx: 0.3, ny: 0.69 }
-        ];
-      });
-      renderAdminControlPanel();
-      renderMainRosca();
-      showToast('Decoración demo lista');
-    }
-
     // ======================================================
-    // FASE 3: PARTIR Y REVELACION
+    // 11. PARTIR EN VIVO (CON TRANSACCION FIREBASE)
     // ======================================================
     function attemptCutSlice(index) {
-      const slice = state.slices[index];
-      if (slice.cut) { showToast('Esa rebanada ya fue cortada'); return; }
-      const user = (state.currentUser || 'Invitado').trim();
-      slice.cut = true;
-      slice.cutBy = user;
+      const slices = getSlicesArray();
+      const slice = slices[index];
+      if (!slice || slice.cutBy) {
+        showToast('Esa rebanada ya fue cortada');
+        return;
+      }
+      const user = (appState.username || 'Invitado').trim();
+      const sliceRef = appState.roomRef.child(`slices/${index}`);
 
+      sliceRef.transaction((current) => {
+        if (!current || current.cutBy) return;
+        current.cutBy = user;
+        current.cutAt = Date.now();
+        return current;
+      }, (err, committed) => {
+        if (!committed) {
+          showToast('Alguien cortó esa rebanada justo antes');
+          return;
+        }
+        const decorator = slice.owner ? `@${slice.owner}` : 'nadie';
+        if (slice.hasMonito) {
+          appState.roomRef.child('losers').push({
+            user,
+            sliceId: slice.number,
+            decoratedBy: slice.owner || 'nadie'
+          });
+        } else {
+          appState.roomRef.child('survivors').push({
+            user,
+            sliceId: slice.number
+          });
+        }
+        showCutRevealModal(slice, user, decorator);
+      });
+    }
+
+    function showCutRevealModal(slice, user, decorator) {
       const modal = document.getElementById('revealModal');
       const cutStage = document.getElementById('cuttingStage');
       const resStage = document.getElementById('resultStage');
@@ -1692,7 +1772,6 @@
       modal.classList.add('flex');
 
       soundCut();
-      renderMainRosca();
 
       setTimeout(() => {
         cutStage.classList.add('hidden');
@@ -1703,14 +1782,13 @@
         const visual = document.getElementById('resultVisual');
         const title = document.getElementById('resultTitle');
         const msg = document.getElementById('resultMessage');
-        const decorator = slice.owner ? `@${slice.owner}` : 'nadie';
 
         if (slice.hasMonito) {
           soundFanfare();
           launchPixelConfetti();
           badge.className = 'font-pixel text-[9px] px-3 py-1.5 border-2 border-black bg-[#e11d48] text-white';
           badge.textContent = '★ ¡SALIO MONITO! ★';
-          visual.innerHTML = renderMonitoSVG();
+          visual.innerHTML = renderMonitoSVG(appState.roomData?.monitoConfig);
           title.className = 'text-sm text-[#fb7185]';
           title.textContent = `¡TE TOCO, @${user}!`;
           msg.innerHTML = `En la rebanada <b>#${slice.number}</b> decorada por <span class="text-[#fcd34d]">${decorator}</span>.`;
@@ -1719,12 +1797,10 @@
           document.getElementById('ticketSlice').textContent = `#${slice.number}`;
           document.getElementById('ticketDecorator').textContent = decorator;
           document.getElementById('tamalTicket').classList.remove('hidden');
-
-          state.tamalesList.push({ user, sliceNum: slice.number });
         } else {
           soundCozyChime();
-          const ingNames = slice.toppings.length
-            ? [...new Set(slice.toppings.map(t => (INGREDIENTS.find(i => i.id === t.type) || {}).name))].join(', ')
+          const ingNames = slice.ingredients.length
+            ? [...new Set(slice.ingredients.map(t => (INGREDIENTS.find(i => i.id === t.type) || {}).name))].join(', ')
             : 'puro pan doradito';
           badge.className = 'font-pixel text-[9px] px-3 py-1.5 border-2 border-black bg-[#53fc18] text-[#0b1a06]';
           badge.textContent = '✦ ¡REBANADA LIMPIA! ✦';
@@ -1732,9 +1808,7 @@
           title.className = 'text-sm text-[#53fc18]';
           title.textContent = `¡TE SALVASTE, @${user}!`;
           msg.innerHTML = `Te tocó <b>${ingNames}</b> (de <span class="text-[#fcd34d]">${decorator}</span>).`;
-          state.survivorsList.push({ user, sliceNum: slice.number });
         }
-        renderUserDashboard();
       }, 950);
     }
 
@@ -1743,9 +1817,15 @@
       document.getElementById('revealModal').classList.remove('flex');
     }
 
+    // ======================================================
+    // 12. DASHBOARD USUARIO
+    // ======================================================
     function renderUserDashboard() {
-      const user = (state.currentUser || 'Invitado').trim();
-      const mySlice = state.slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
+      const data = appState.roomData;
+      const slices = getSlicesArray();
+      const user = (appState.username || 'Invitado').trim();
+      const mySlice = slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
+
       const banner = document.getElementById('userStatusBanner');
       const icon = document.getElementById('userBannerIcon');
       const title = document.getElementById('userBannerTitle');
@@ -1753,8 +1833,8 @@
       const editBtn = document.getElementById('userOpenEditorBtn');
       const relBtn = document.getElementById('userReleaseBtn');
 
-      if (state.room.phase === 'decorate') {
-        if (state.room.decorationLocked) {
+      if (data.phase === 'decorar') {
+        if (data.decorLocked) {
           banner.className = 'pixel-box p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
           icon.textContent = '🔒';
           title.className = 'text-[11px] font-pixel text-[#fcd34d]';
@@ -1763,6 +1843,14 @@
           editBtn.classList.add('hidden');
           relBtn.classList.add('hidden');
         } else if (mySlice) {
+          banner.className = 'pixel-box-green p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
+          icon.textContent = '✅';
+          title.className = 'text-[11px] font-pixel text-[#53fc18]';
+          title.textContent = `TU PEDAZO ES EL #${mySlice.number}`;
+          sub.textContent = 'Solo puedes decorar tu rebanada reclamada.';
+          editBtn.classList.remove('hidden');
+          relBtn.classList.remove('hidden');
+        } else {
           banner.className = 'pixel-box-gold p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
           icon.textContent = '👆';
           title.className = 'text-[11px] font-pixel text-[#fcd34d]';
@@ -1781,31 +1869,28 @@
         relBtn.classList.add('hidden');
       }
 
-      document.getElementById('userCounterAvailable').textContent = state.slices.filter(s => !s.cut).length;
-      document.getElementById('userCounterMonitos').textContent = state.slices.filter(s => !s.cut && s.hasMonito).length;
+      document.getElementById('userCounterAvailable').textContent = slices.filter(s => !s.cutBy).length;
+      document.getElementById('userCounterMonitos').textContent = slices.filter(s => !s.cutBy && s.hasMonito).length;
 
-      document.getElementById('tamalesCountBadge').textContent = state.tamalesList.length;
-      document.getElementById('tamalesListEl').innerHTML = state.tamalesList.length === 0
+      const losers = data.losers ? Object.values(data.losers) : [];
+      document.getElementById('tamalesCountBadge').textContent = losers.length;
+      document.getElementById('tamalesListEl').innerHTML = losers.length === 0
         ? '<li class="text-[#a8a29e]">Aún nadie saca el monito...</li>'
-        : state.tamalesList.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#fb7185]">@${i.user}</span><span>#${i.sliceNum}</span></li>`).join('');
+        : losers.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#fb7185]">@${i.user}</span><span>#${i.sliceId}</span></li>`).join('');
 
-      document.getElementById('survivorsCountBadge').textContent = state.survivorsList.length;
-      document.getElementById('survivorsListEl').innerHTML = state.survivorsList.length === 0
+      const survivors = data.survivors ? Object.values(data.survivors) : [];
+      document.getElementById('survivorsCountBadge').textContent = survivors.length;
+      document.getElementById('survivorsListEl').innerHTML = survivors.length === 0
         ? '<li class="text-[#a8a29e]">Nadie ha cortado todavía...</li>'
-        : state.survivorsList.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#53fc18]">@${i.user}</span><span>#${i.sliceNum}</span></li>`).join('');
-    }
-
-    function changeActiveUser(val) {
-      state.currentUser = val;
-      document.getElementById('activeUserInput').value = val;
-      renderMainRosca();
+        : survivors.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#53fc18]">@${i.user}</span><span>#${i.sliceId}</span></li>`).join('');
     }
 
     // Tooltip
     function showSliceTooltip(e, index) {
-      const s = state.slices[index];
+      const s = getSlicesArray()[index];
+      if (!s) return;
       const tip = document.getElementById('sliceTooltip');
-      tip.textContent = (state.room.phase === 'play' && s.cut)
+      tip.textContent = (appState.roomData.phase === 'partir' && s.cutBy)
         ? `#${s.number} — Cortada por @${s.cutBy}`
         : `#${s.number} — ${s.owner ? `Decorada por @${s.owner}` : 'Libre'}`;
       tip.classList.remove('hidden');
@@ -1828,7 +1913,7 @@
       toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
     }
 
-    // Confeti Pixelado (Cuadrados nítidos)
+    // Confeti Pixelado
     function launchPixelConfetti() {
       const canvas = document.getElementById('confettiCanvas');
       const ctx = canvas.getContext('2d');
@@ -1855,12 +1940,18 @@
       tick();
     }
 
+    // Inicializar UI y detectar ?sala=CODIGO en la URL
     window.addEventListener('DOMContentLoaded', () => {
       initCreatorUI();
       initEditorPalette();
       setupEditorInteractions();
       applyStreamerModeUI();
-      initSlices();
+
+      const params = new URLSearchParams(window.location.search);
+      const salaParam = params.get('sala');
+      if (salaParam) {
+        document.getElementById('joinRoomCode').value = sanitizeRoomCode(salaParam);
+      }
     });
   </script>
 </body>
