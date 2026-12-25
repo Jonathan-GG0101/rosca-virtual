@@ -687,7 +687,54 @@
         <button onclick="closeRevealModal()" class="px-btn px-btn-gold w-full py-3 text-[10px]">
           ¡CONTINUAR!
         </button>
+        <button id="startBossBtn" onclick="startBossFightFromReveal()" class="hidden px-btn px-btn-rose w-full py-3 text-[10px] mt-1">
+          ⚔ INICIAR PELEA CONTRA JEFE
+        </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BOSS RAID (5 MINIJUEGOS ALEATORIOS) -->
+  <div id="bossRaidModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-3 sm:p-5">
+    <div class="w-full max-w-2xl pixel-box-gold p-4 sm:p-6 flex flex-col gap-4 max-h-[95vh] overflow-y-auto">
+      <!-- Header Boss -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#78350f] pb-3">
+        <div>
+          <div class="font-pixel text-[10px] sm:text-xs text-[#fb7185] flex items-center gap-2">
+            <span>⚠ JEFE:</span>
+            <span id="bossNameLabel">@Jefe</span>
+          </div>
+          <div id="bossGameTitle" class="text-xl text-[#fcd34d] mt-1">CARGANDO MINIJUEGO...</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="bossTimerBadge" class="pixel-inset px-3 py-1 font-pixel text-[10px] text-[#53fc18]">20s</span>
+          <button id="bossCloseAdminBtn" onclick="endBossFight(false)" class="hidden px-btn px-btn-rose px-2.5 py-1.5 text-[9px]">
+            FIN
+          </button>
+        </div>
+      </div>
+
+      <!-- HP Bar -->
+      <div class="space-y-1">
+        <div class="flex justify-between text-base">
+          <span class="text-[#fef3c7]">HP DEL JEFE</span>
+          <span id="bossHpText" class="text-[#fcd34d]">1000 / 1000</span>
+        </div>
+        <div class="w-full h-6 pixel-inset p-0.5 bg-[#0d0812]">
+          <div id="bossHpBar" class="h-full bg-[#e11d48] transition-all duration-150" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Shield Banner -->
+      <div id="bossShieldBanner" class="hidden pixel-box-green py-1.5 px-3 text-center font-pixel text-[10px] text-[#53fc18]">
+        🛡 ¡ESCUDO DEL JEFE ACTIVO! (0 DAÑO)
+      </div>
+
+      <!-- Dynamic Game Arena -->
+      <div id="bossGameArena" class="pixel-inset p-4 sm:p-5 min-h-[260px] flex flex-col items-center justify-center text-center gap-4"></div>
+
+      <!-- Footer Status -->
+      <div id="bossFooterStatus" class="text-lg text-[#e7e5e4] text-center"></div>
     </div>
   </div>
 
@@ -746,7 +793,15 @@
       editingSliceIndex: null,
       selectedIngredient: 'azucar_blanca',
       tempToppings: [],
-      draggingIdx: null
+      draggingIdx: null,
+      lastMonitoUser: null,
+      bossTimerInterval: null,
+      bossLocal: {
+        hits: 0,
+        raceProgress: 0,
+        seqInput: [],
+        lastGameId: null
+      }
     };
 
     const MONITO_OPTIONS = {
@@ -1181,6 +1236,7 @@
       refreshCreatorPreview();
       renderMainRosca();
       if (appState.isAdmin) renderAdminControlPanel();
+      renderBossFightUI();
     }
 
     function getSlicesArray() {
@@ -1835,7 +1891,10 @@
           document.getElementById('ticketSlice').textContent = `#${slice.number}`;
           document.getElementById('ticketDecorator').textContent = decorator;
           document.getElementById('tamalTicket').classList.remove('hidden');
+          appState.lastMonitoUser = user;
+          document.getElementById('startBossBtn').classList.remove('hidden');
         } else {
+          document.getElementById('startBossBtn').classList.add('hidden');
           soundCozyChime();
           const ingNames = slice.ingredients.length
             ? [...new Set(slice.ingredients.map(t => (INGREDIENTS.find(i => i.id === t.type) || {}).name))].join(', ')
@@ -1856,10 +1915,314 @@
     }
 
     // ======================================================
-    // 12. DASHBOARD USUARIO
+    // 13. BOSS RAID (5 MINIJUEGOS ALEATORIOS EN VIVO)
+    // ======================================================
+    const BOSS_GAMES = [
+      { id: 'reaction', title: '⚡ 1. REACCION', duration: 20 },
+      { id: 'race', title: '🏃 2. CARRERA DE TAMALES', duration: 25 },
+      { id: 'dodge', title: '🛡️ 3. ESQUIVA AL JEFE', duration: 60 },
+      { id: 'barrage', title: '🥊 4. LLUVIA DE GOLPES', duration: 20 },
+      { id: 'sequence', title: '👑 5. CODIGO DE LOS REYES', duration: 30 }
+    ];
+
+    const SEQ_SYMBOLS = ['👑', '🫔', '☕', '⭐'];
+
+    function randomSequence() {
+      return Array.from({ length: 4 }, () => Math.floor(Math.random() * SEQ_SYMBOLS.length));
+    }
+
+    function startBossFightFromReveal() {
+      if (!appState.roomRef) return;
+      const bossName = appState.lastMonitoUser || appState.username;
+      const picked = BOSS_GAMES[Math.floor(Math.random() * BOSS_GAMES.length)];
+      const now = Date.now();
+      closeRevealModal();
+
+      const bossData = {
+        active: true,
+        gameId: picked.id,
+        gameTitle: picked.title,
+        bossName,
+        hp: 1000,
+        maxHp: 1000,
+        endsAt: now + picked.duration * 1000,
+        shieldUntil: 0,
+        reactionState: 'wait', // 'wait' | 'go'
+        reactionGoAt: now + 3000 + Math.floor(Math.random() * 2500),
+        safeZone: Math.floor(Math.random() * 4),
+        sequence: randomSequence(),
+        obstacleAt: 0,
+        winner: null,
+        lastMsg: `¡${bossName} se transformó en el Jefe de los Tamales!`
+      };
+
+      appState.roomRef.child('bossFight').set(bossData);
+      soundFanfare();
+    }
+
+    function endBossFight(bossDefeated) {
+      if (!appState.roomRef) return;
+      appState.roomRef.child('bossFight').update({
+        active: false,
+        winner: bossDefeated ? 'players' : 'boss'
+      });
+    }
+
+    function isLocalUserBoss() {
+      const bf = appState.roomData?.bossFight;
+      if (!bf || !bf.bossName) return false;
+      return bf.bossName.trim().toLowerCase() === (appState.username || '').trim().toLowerCase();
+    }
+
+    function bossTakeDamage(amount, msg) {
+      if (!appState.roomRef || !appState.roomData?.bossFight?.active) return;
+      const bf = appState.roomData.bossFight;
+      if (Date.now() < (bf.shieldUntil || 0)) {
+        soundClick();
+        showToast('🛡 ¡El jefe tiene ESCUDO activo!');
+        return;
+      }
+      soundCut();
+      appState.roomRef.child('bossFight').transaction((curr) => {
+        if (!curr || !curr.active) return curr;
+        curr.hp = Math.max(0, (curr.hp || 0) - amount);
+        if (msg) curr.lastMsg = msg;
+        if (curr.hp <= 0) {
+          curr.active = false;
+          curr.winner = 'players';
+        }
+        return curr;
+      });
+    }
+
+    function bossActivateShield() {
+      if (!appState.roomRef || !isLocalUserBoss()) return;
+      soundSaved();
+      appState.roomRef.child('bossFight').update({
+        shieldUntil: Date.now() + 3000,
+        lastMsg: `🛡 ¡@${appState.username} activó ESCUDO por 3s!`
+      });
+    }
+
+    function bossDropObstacle() {
+      if (!appState.roomRef || !isLocalUserBoss()) return;
+      soundCut();
+      appState.roomRef.child('bossFight').update({
+        obstacleAt: Date.now(),
+        lastMsg: `🚧 ¡@${appState.username} puso un obstáculo en la pista!`
+      });
+    }
+
+    function bossAttackZone(zoneIdx) {
+      if (!appState.roomRef || !isLocalUserBoss()) return;
+      soundCut();
+      // The clicked zone becomes the NEW attack zone; safeZone is shifted
+      const newSafe = (zoneIdx + 1 + Math.floor(Math.random() * 3)) % 4;
+      appState.roomRef.child('bossFight').update({
+        safeZone: newSafe,
+        lastMsg: `🔥 ¡@${appState.username} atacó! ¡Corre a la zona segura!`
+      });
+    }
+
+    function bossShuffleSequence() {
+      if (!appState.roomRef || !isLocalUserBoss()) return;
+      soundClick();
+      appState.roomRef.child('bossFight').update({
+        sequence: randomSequence(),
+        lastMsg: `🔀 ¡@${appState.username} mezcló el Código de los Reyes!`
+      });
+    }
+
+    function playerReactionTap() {
+      const bf = appState.roomData?.bossFight;
+      if (!bf || !bf.active || isLocalUserBoss()) return;
+      const isGo = Date.now() >= (bf.reactionGoAt || 0);
+      if (isGo) {
+        bossTakeDamage(200, `⚡ ¡@${appState.username} golpeó primero! (-200 HP)`);
+        appState.roomRef.child('bossFight/reactionGoAt').set(Date.now() + 3000 + Math.floor(Math.random() * 2500));
+      } else {
+        soundCut();
+        showToast('¡Tocaste antes de la señal! El jefe te pegó');
+        appState.roomRef.child('bossFight/lastMsg').set(`💥 ¡@${appState.username} se adelantó y el jefe le pegó!`);
+      }
+    }
+
+    function playerRaceTap() {
+      if (isLocalUserBoss()) return;
+      soundDrop();
+      appState.bossLocal.raceProgress = Math.min(100, appState.bossLocal.raceProgress + 8);
+      if (appState.bossLocal.raceProgress >= 100) {
+        appState.bossLocal.raceProgress = 0;
+        bossTakeDamage(250, `🏃 ¡@${appState.username} llegó a la meta! (-250 HP)`);
+      }
+      renderBossFightUI();
+    }
+
+    function playerDodgeTap(zoneIdx) {
+      const bf = appState.roomData?.bossFight;
+      if (!bf || !bf.active || isLocalUserBoss()) return;
+      if (zoneIdx === bf.safeZone) {
+        soundDrop();
+        bossTakeDamage(40, `🛡️ ¡@${appState.username} esquivó! (-40 HP)`);
+      } else {
+        soundCut();
+        appState.bossLocal.hits += 1;
+        if (appState.bossLocal.hits >= 3) {
+          showToast('💀 Te pegó 3 veces. ¡Quedaste fuera!');
+        } else {
+          showToast(`💥 ¡Te dio el ataque! Golpes: ${appState.bossLocal.hits}/3`);
+        }
+        renderBossFightUI();
+      }
+    }
+
+    function playerSeqTap(symIdx) {
+      const bf = appState.roomData?.bossFight;
+      if (!bf || !bf.active || isLocalUserBoss()) return;
+      const target = bf.sequence || [];
+      appState.bossLocal.seqInput.push(symIdx);
+      const pos = appState.bossLocal.seqInput.length - 1;
+      if (target[pos] !== symIdx) {
+        soundCut();
+        appState.bossLocal.seqInput = [];
+        showToast('❌ Secuencia incorrecta, intenta de nuevo');
+      } else if (appState.bossLocal.seqInput.length === target.length) {
+        appState.bossLocal.seqInput = [];
+        soundSaved();
+        bossTakeDamage(250, `👑 ¡@${appState.username} descifró el código! (-250 HP)`);
+        appState.roomRef.child('bossFight/sequence').set(randomSequence());
+      } else {
+        soundClick();
+      }
+      renderBossFightUI();
+    }
+
+    function renderBossFightUI() {
+      const modal = document.getElementById('bossRaidModal');
+      const bf = appState.roomData?.bossFight;
+      if (!modal) return;
+
+      if (!bf || !bf.active) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        if (appState.bossTimerInterval) {
+          clearInterval(appState.bossTimerInterval);
+          appState.bossTimerInterval = null;
+        }
+        return;
+      }
+
+      if (appState.bossLocal.lastGameId !== bf.gameId) {
+        appState.bossLocal = { hits: 0, raceProgress: 0, seqInput: [], lastGameId: bf.gameId };
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const iAmBoss = isLocalUserBoss();
+      document.getElementById('bossNameLabel').textContent = `@${bf.bossName}${iAmBoss ? ' (TÚ)' : ''}`;
+      document.getElementById('bossGameTitle').textContent = bf.gameTitle || 'BOSS RAID';
+      document.getElementById('bossCloseAdminBtn').classList.toggle('hidden', !appState.isAdmin);
+
+      const pct = Math.max(0, Math.min(100, (bf.hp / (bf.maxHp || 1000)) * 100));
+      document.getElementById('bossHpText').textContent = `${bf.hp} / ${bf.maxHp || 1000}`;
+      document.getElementById('bossHpBar').style.width = `${pct}%`;
+
+      const shieldActive = Date.now() < (bf.shieldUntil || 0);
+      document.getElementById('bossShieldBanner').classList.toggle('hidden', !shieldActive);
+      document.getElementById('bossFooterStatus').textContent = bf.lastMsg || '';
+
+      const arena = document.getElementById('bossGameArena');
+      const monitoHtml = `<div class="w-24 h-24 mx-auto anim-px-bounce">${renderMonitoSVG(appState.roomData?.monitoConfig)}</div>`;
+
+      if (bf.gameId === 'reaction') {
+        const isGo = Date.now() >= (bf.reactionGoAt || 0);
+        arena.innerHTML = iAmBoss
+          ? `${monitoHtml}<p class="text-lg text-[#fcd34d]">Eres el Jefe: ¡espera a ver si se adelantan!</p>`
+          : `${monitoHtml}
+             <button onclick="playerReactionTap()" class="px-btn ${isGo ? 'px-btn-green' : 'px-btn-rose'} px-8 py-5 text-sm">
+               ${isGo ? '⚡ ¡ATACA AHORA!' : '⏳ ESPERA LA SEÑAL...'}
+             </button>`;
+      } else if (bf.gameId === 'race') {
+        arena.innerHTML = iAmBoss
+          ? `${monitoHtml}
+             <p class="text-lg text-[#fcd34d]">¡Frena la Carrera de Tamales!</p>
+             <button onclick="bossDropObstacle()" class="px-btn px-btn-rose px-6 py-3 text-[10px]">
+               🚧 PONER OBSTACULO
+             </button>`
+          : `<div class="w-full space-y-2">
+               <div class="w-full h-5 pixel-inset bg-[#0d0812]">
+                 <div class="h-full bg-[#53fc18] transition-all" style="width:${appState.bossLocal.raceProgress}%"></div>
+               </div>
+               <div class="text-base text-[#53fc18]">Tu progreso: ${appState.bossLocal.raceProgress}%</div>
+             </div>
+             <button onclick="playerRaceTap()" class="px-btn px-btn-gold px-8 py-4 text-[11px]">
+               🏃 ¡AVANZAR! (TAP RAPIDO)
+             </button>`;
+      } else if (bf.gameId === 'dodge') {
+        if (!iAmBoss && appState.bossLocal.hits >= 3) {
+          arena.innerHTML = `<div class="text-5xl">💀</div><p class="text-xl text-[#fb7185]">Quedaste fuera (3 golpes). ¡Anima a tu equipo!</p>`;
+        } else {
+          const zones = [0, 1, 2, 3].map(z => {
+            const isSafe = z === bf.safeZone;
+            return `<button onclick="${iAmBoss ? `bossAttackZone(${z})` : `playerDodgeTap(${z})`}"
+              class="px-btn ${iAmBoss ? 'px-btn-rose' : (isSafe ? 'px-btn-green' : 'px-btn-dark')} py-5 text-[10px]">
+              ${iAmBoss ? `🔥 ATACAR #${z + 1}` : (isSafe ? `✅ SEGURA #${z + 1}` : `⚠ ZONA #${z + 1}`)}
+            </button>`;
+          }).join('');
+          arena.innerHTML = `${monitoHtml}
+            <div class="grid grid-cols-2 gap-3 w-full max-w-sm">${zones}</div>
+            ${!iAmBoss ? `<div class="text-base text-[#fb7185]">Golpes recibidos: ${appState.bossLocal.hits} / 3</div>` : ''}`;
+        }
+      } else if (bf.gameId === 'barrage') {
+        arena.innerHTML = iAmBoss
+          ? `${monitoHtml}
+             <p class="text-lg text-[#fcd34d]">¡Protege tu vida con el escudo!</p>
+             <button onclick="bossActivateShield()" class="px-btn px-btn-green px-6 py-4 text-[11px]">
+               🛡 ACTIVAR ESCUDO (3s)
+             </button>`
+          : `<button onclick="bossTakeDamage(35, '🥊 ¡@' + appState.username + ' golpeó al jefe!')" class="cursor-pointer active:scale-95 transition-transform">
+               ${monitoHtml}
+             </button>
+             <button onclick="bossTakeDamage(35, '🥊 ¡@' + appState.username + ' golpeó al jefe!')" class="px-btn px-btn-rose px-8 py-4 text-[11px]">
+               🥊 ¡GOLPEAR AL JEFE!
+             </button>`;
+      } else if (bf.gameId === 'sequence') {
+        const seqStr = (bf.sequence || []).map(i => SEQ_SYMBOLS[i]).join(' ');
+        const btns = SEQ_SYMBOLS.map((sym, idx) =>
+          `<button onclick="playerSeqTap(${idx})" class="px-btn px-btn-dark py-4 text-2xl">${sym}</button>`
+        ).join('');
+        arena.innerHTML = iAmBoss
+          ? `${monitoHtml}
+             <div class="text-2xl tracking-widest pixel-inset px-4 py-2">${seqStr}</div>
+             <button onclick="bossShuffleSequence()" class="px-btn px-btn-gold px-6 py-3 text-[10px]">
+               🔀 MEZCLAR SECUENCIA
+             </button>`
+          : `<div class="text-base text-[#fcd34d]">Copia la secuencia:</div>
+             <div class="text-3xl tracking-widest pixel-inset px-4 py-2">${seqStr}</div>
+             <div class="grid grid-cols-4 gap-2 w-full max-w-sm">${btns}</div>
+             <div class="text-base text-[#53fc18]">Llevas: ${appState.bossLocal.seqInput.map(i => SEQ_SYMBOLS[i]).join(' ')}</div>`;
+      }
+
+      if (!appState.bossTimerInterval) {
+        appState.bossTimerInterval = setInterval(() => {
+          const cur = appState.roomData?.bossFight;
+          if (!cur || !cur.active) return;
+          const left = Math.max(0, Math.ceil((cur.endsAt - Date.now()) / 1000));
+          const tb = document.getElementById('bossTimerBadge');
+          if (tb) tb.textContent = `${left}s`;
+          if (cur.gameId === 'reaction') renderBossFightUI();
+          if (left <= 0 && appState.isAdmin) endBossFight(false);
+        }, 500);
+      }
+    }
+
+    // ======================================================
+    // 14. DASHBOARD, TOOLTIP, TOAST Y CONFETI PIXELADO
     // ======================================================
     function renderUserDashboard() {
       const data = appState.roomData;
+      if (!data) return;
       const slices = getSlicesArray();
       const user = (appState.username || 'Invitado').trim();
       const mySlice = slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
@@ -1882,10 +2245,10 @@
           relBtn.classList.add('hidden');
         } else if (mySlice) {
           banner.className = 'pixel-box-green p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
-          icon.textContent = '✅';
+          icon.textContent = '🎨';
           title.className = 'text-[11px] font-pixel text-[#53fc18]';
-          title.textContent = `TU PEDAZO ES EL #${mySlice.number}`;
-          sub.textContent = 'Solo puedes decorar tu rebanada reclamada.';
+          title.textContent = `TU PEDAZO: #${mySlice.number}`;
+          sub.textContent = 'Haz clic en tu rebanada para editarla o presiona el botón.';
           editBtn.classList.remove('hidden');
           relBtn.classList.remove('hidden');
         } else {
@@ -1923,10 +2286,9 @@
         : survivors.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#53fc18]">@${i.user}</span><span>#${i.sliceId}</span></li>`).join('');
     }
 
-    // Tooltip
     function showSliceTooltip(e, index) {
       const s = getSlicesArray()[index];
-      if (!s) return;
+      if (!s || !appState.roomData) return;
       const tip = document.getElementById('sliceTooltip');
       tip.textContent = (appState.roomData.phase === 'partir' && s.cutBy)
         ? `#${s.number} — Cortada por @${s.cutBy}`
@@ -1934,26 +2296,32 @@
       tip.classList.remove('hidden');
       moveSliceTooltip(e);
     }
+
     function moveSliceTooltip(e) {
       const tip = document.getElementById('sliceTooltip');
+      if (!tip) return;
       tip.style.left = `${e.clientX + 14}px`;
       tip.style.top = `${e.clientY + 14}px`;
     }
-    function hideSliceTooltip() { document.getElementById('sliceTooltip').classList.add('hidden'); }
 
-    // Toast
+    function hideSliceTooltip() {
+      const tip = document.getElementById('sliceTooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+
     let toastTimer = null;
     function showToast(text) {
       const t = document.getElementById('toastMsg');
+      if (!t) return;
       t.textContent = text;
       t.classList.remove('hidden');
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
     }
 
-    // Confeti Pixelado
     function launchPixelConfetti() {
       const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
       const ctx = canvas.getContext('2d');
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
