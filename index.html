@@ -243,6 +243,9 @@
 
       <div class="flex flex-wrap items-center justify-center gap-2">
         <span id="headerUserBadge" class="pixel-inset px-2.5 py-1 text-base text-[#53fc18]">@Usuario</span>
+        <button onclick="openAvatarModal()" class="px-btn px-btn-gold px-2.5 py-1.5 text-[9px]">
+          👤 MI AVATAR
+        </button>
         <button id="streamerToggleBtn" onclick="toggleStreamerMode()"
                 class="hidden lg:inline-flex items-center gap-1.5 px-btn px-btn-dark px-2.5 py-1.5 text-[9px]">
           👁 MODO STREAMER: OFF
@@ -693,48 +696,48 @@
       </div>
     </div>
   </div>
-
-  <!-- MODAL: BOSS RAID (5 MINIJUEGOS ALEATORIOS) -->
-  <div id="bossRaidModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-3 sm:p-5">
-    <div class="w-full max-w-2xl pixel-box-gold p-4 sm:p-6 flex flex-col gap-4 max-h-[95vh] overflow-y-auto">
-      <!-- Header Boss -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#78350f] pb-3">
-        <div>
-          <div class="font-pixel text-[10px] sm:text-xs text-[#fb7185] flex items-center gap-2">
-            <span>⚠ JEFE:</span>
-            <span id="bossNameLabel">@Jefe</span>
+  <!-- MODAL: PERSONALIZAR AVATAR DEL JUGADOR -->
+  <div id="avatarModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-3 sm:p-6">
+    <div class="w-full max-w-2xl pixel-box-gold p-5 flex flex-col gap-4 max-h-[95vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b-2 border-[#78350f] pb-2">
+        <h2 class="text-xs sm:text-sm text-[#fcd34d]">👤 PERSONALIZA TU AVATAR</h2>
+        <button onclick="closeAvatarModal()" class="px-btn px-btn-rose px-2.5 py-1 text-[9px]">X</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+        <div class="sm:col-span-5 flex flex-col items-center gap-3">
+          <div class="w-40 h-40 pixel-inset p-3 flex items-center justify-center">
+            <div id="myAvatarPreview" class="w-32 h-32 anim-px-bounce"></div>
           </div>
-          <div id="bossGameTitle" class="text-xl text-[#fcd34d] mt-1">CARGANDO MINIJUEGO...</div>
-        </div>
-        <div class="flex items-center gap-2">
-          <span id="bossTimerBadge" class="pixel-inset px-3 py-1 font-pixel text-[10px] text-[#53fc18]">20s</span>
-          <button id="bossCloseAdminBtn" onclick="endBossFight(false)" class="hidden px-btn px-btn-rose px-2.5 py-1.5 text-[9px]">
-            FIN
+          <button onclick="randomizeMyAvatar()" class="px-btn px-btn-dark px-3 py-2 text-[9px]">
+            🎲 ALEATORIO
           </button>
         </div>
-      </div>
-
-      <!-- HP Bar -->
-      <div class="space-y-1">
-        <div class="flex justify-between text-base">
-          <span class="text-[#fef3c7]">HP DEL JEFE</span>
-          <span id="bossHpText" class="text-[#fcd34d]">1000 / 1000</span>
+        <div class="sm:col-span-7 space-y-3">
+          <div>
+            <label class="block text-base text-[#fcd34d] mb-1">COLOR</label>
+            <div id="avatar-opts-color" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <label class="block text-base text-[#fcd34d] mb-1">GORRO</label>
+            <div id="avatar-opts-hat" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <label class="block text-base text-[#fcd34d] mb-1">ROPA</label>
+            <div id="avatar-opts-outfit" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <label class="block text-base text-[#fcd34d] mb-1">EXPRESION</label>
+            <div id="avatar-opts-face" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <label class="block text-base text-[#fcd34d] mb-1">ITEM</label>
+            <div id="avatar-opts-hand" class="flex flex-wrap gap-1.5"></div>
+          </div>
         </div>
-        <div class="w-full h-6 pixel-inset p-0.5 bg-[#0d0812]">
-          <div id="bossHpBar" class="h-full bg-[#e11d48] transition-all duration-150" style="width: 100%;"></div>
-        </div>
       </div>
-
-      <!-- Shield Banner -->
-      <div id="bossShieldBanner" class="hidden pixel-box-green py-1.5 px-3 text-center font-pixel text-[10px] text-[#53fc18]">
-        🛡 ¡ESCUDO DEL JEFE ACTIVO! (0 DAÑO)
-      </div>
-
-      <!-- Dynamic Game Arena -->
-      <div id="bossGameArena" class="pixel-inset p-4 sm:p-5 min-h-[260px] flex flex-col items-center justify-center text-center gap-4"></div>
-
-      <!-- Footer Status -->
-      <div id="bossFooterStatus" class="text-lg text-[#e7e5e4] text-center"></div>
+      <button onclick="saveMyAvatar()" class="px-btn px-btn-green w-full py-3 text-[10px]">
+        💾 GUARDAR Y SENTARME EN LA MESA
+      </button>
     </div>
   </div>
 
@@ -796,9 +799,11 @@
       draggingIdx: null,
       lastMonitoUser: null,
       bossTimerInterval: null,
+      myAvatar: { ...DEFAULT_MONITO },
       bossLocal: {
         hits: 0,
         raceProgress: 0,
+        damage: 0,
         seqInput: [],
         lastGameId: null
       }
@@ -1060,6 +1065,12 @@
 
       appState.roomCode = roomCode;
       appState.roomRef = db.ref(`rooms/${roomCode}`);
+
+      // Registrar jugador activo en la sala para repartir rebanadas de forma justa
+      const safeUserKey = (appState.username || 'Invitado').trim().toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+      const playerRef = appState.roomRef.child(`players/${safeUserKey}`);
+      playerRef.set({ name: appState.username, avatar: appState.myAvatar, joinedAt: Date.now() });
+      playerRef.onDisconnect().remove();
 
       document.getElementById('lobbyScreen').classList.add('hidden');
       document.getElementById('topBar').classList.remove('hidden');
@@ -1544,23 +1555,35 @@
       const svg = document.getElementById('mainRoscaSvg');
       const data = appState.roomData;
       const slices = getSlicesArray();
-      const cx = 250, cy = 250, innerR = 92, outerR = 205;
+      const cx = 250, cy = 250, innerR = 92, outerR = 178;
       const step = 360 / data.totalSlices;
       const userLower = (appState.username || '').trim().toLowerCase();
 
+      // Mapa rápido de avatares por nombre en minúsculas
+      const avatarsByName = {};
+      if (data.players) {
+        Object.values(data.players).forEach(p => {
+          if (p && p.name) avatarsByName[p.name.trim().toLowerCase()] = p.avatar || DEFAULT_MONITO;
+        });
+      }
+
       let talaveraBlocks = '';
       for (let i = 0; i < 24; i++) {
-        const pt = polarToCartesian(cx, cy, 228, i * 15);
-        talaveraBlocks += `<rect x="${pt.x - 5}" y="${pt.y - 5}" width="10" height="10" fill="${i % 2 === 0 ? '#1d4ed8' : '#f59e0b'}"/>`;
+        const pt = polarToCartesian(cx, cy, 198, i * 15);
+        talaveraBlocks += `<rect x="${pt.x - 4}" y="${pt.y - 4}" width="8" height="8" fill="${i % 2 === 0 ? '#1d4ed8' : '#f59e0b'}"/>`;
       }
 
       let html = `
-        <circle cx="${cx}" cy="${cy}" r="244" fill="#0d0812"/>
-        <circle cx="${cx}" cy="${cy}" r="238" fill="#f8fafc" stroke="#1e3a8a" stroke-width="6"/>
-        <circle cx="${cx}" cy="${cy}" r="218" fill="#dbeafe" stroke="#2563eb" stroke-width="4"/>
+        <!-- Mesa redonda pixel art alrededor del plato -->
+        <circle cx="${cx}" cy="${cy}" r="248" fill="#0d0812"/>
+        <circle cx="${cx}" cy="${cy}" r="242" fill="#4a2c16" stroke="#b57b3c" stroke-width="4"/>
+        <!-- Plato de Talavera Pixel -->
+        <circle cx="${cx}" cy="${cy}" r="210" fill="#0d0812"/>
+        <circle cx="${cx}" cy="${cy}" r="205" fill="#f8fafc" stroke="#1e3a8a" stroke-width="5"/>
+        <circle cx="${cx}" cy="${cy}" r="188" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
         ${talaveraBlocks}
-        <circle cx="${cx}" cy="${cy}" r="82" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="4"/>
-        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#1e3a8a" font-size="14" font-family="Press Start 2P">ROSCA</text>
+        <circle cx="${cx}" cy="${cy}" r="76" fill="#e2e8f0" stroke="#1e3a8a" stroke-width="4"/>
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#1e3a8a" font-size="13" font-family="Press Start 2P">ROSCA</text>
         <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="#b45309" font-size="16" font-family="VT323">${data.phase === 'decorar' ? 'DECORANDO' : 'EN VIVO'}</text>
       `;
 
@@ -1569,9 +1592,9 @@
         const endA = (i + 1) * step - 1.0;
         const midA = (startA + endA) / 2;
         const d = buildSlicePath(cx, cy, innerR, outerR, startA, endA);
-        const crustHighlight = buildSlicePath(cx, cy, innerR + 18, outerR - 22, startA + 1.5, endA - 1.5);
-        const numPos = polarToCartesian(cx, cy, 114, midA);
-        const tagPos = polarToCartesian(cx, cy, 184, midA);
+        const crustHighlight = buildSlicePath(cx, cy, innerR + 16, outerR - 18, startA + 1.5, endA - 1.5);
+        const numPos = polarToCartesian(cx, cy, 110, midA);
+        const seatPos = polarToCartesian(cx, cy, 224, midA);
 
         const isCut = data.phase === 'partir' && Boolean(slice.cutBy);
         const isMine = slice.owner && slice.owner.toLowerCase() === userLower;
@@ -1581,11 +1604,26 @@
           slice.ingredients.forEach(t => {
             const nx = Math.max(-1, Math.min(1, (t.x - 150) / 72));
             const ny = Math.max(0, Math.min(1, (t.y - 55) / 200));
-            const r = innerR + 18 + (1 - ny) * (outerR - innerR - 36);
+            const r = innerR + 16 + (1 - ny) * (outerR - innerR - 32);
             const ang = midA + nx * ((endA - startA) * 0.36);
             const pos = polarToCartesian(cx, cy, r, ang);
-            toppingsSvg += toppingSvgShape(t.type, pos.x, pos.y, 0.56, midA);
+            toppingsSvg += toppingSvgShape(t.type, pos.x, pos.y, 0.48, midA);
           });
+        }
+
+        // Silla alrededor de la mesa + avatar sentado del jugador
+        let seatHtml = `<circle cx="${seatPos.x}" cy="${seatPos.y}" r="13" fill="#2b1d17" stroke="#b57b3c" stroke-width="2" opacity="0.65"/>`;
+        if (slice.owner) {
+          const avCfg = avatarsByName[slice.owner.trim().toLowerCase()] || DEFAULT_MONITO;
+          seatHtml = `
+            <g class="anim-px-jump" style="transform-origin:${seatPos.x}px ${seatPos.y}px;">
+              <circle cx="${seatPos.x}" cy="${seatPos.y}" r="19" fill="${isMine ? '#14532d' : '#1b1424'}" stroke="${isMine ? '#53fc18' : '#fcd34d'}" stroke-width="2.5"/>
+              <g transform="translate(${seatPos.x - 16}, ${seatPos.y - 17})">
+                <svg width="32" height="32" viewBox="0 0 24 24">${renderMonitoSVG(avCfg).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
+              </g>
+              <rect x="${seatPos.x - 26}" y="${seatPos.y + 13}" width="52" height="12" fill="#0d0812"/>
+              <text x="${seatPos.x}" y="${seatPos.y + 23}" text-anchor="middle" fill="${isMine ? '#53fc18' : '#fef3c7'}" font-size="10" font-family="VT323">${slice.owner.slice(0,8)}</text>
+            </g>`;
         }
 
         html += `
@@ -1597,12 +1635,12 @@
             <path class="bread-base" d="${d}" fill="${isCut ? '#94a3b8' : '#c97e32'}" stroke="#5c2d0c" stroke-width="3"/>
             ${!isCut ? `<path d="${crustHighlight}" fill="#e6a756" opacity="0.72"/>` : ''}
             ${toppingsSvg}
-            <text x="${numPos.x}" y="${numPos.y + 5}" text-anchor="middle" fill="${isCut ? '#1e293b' : '#ffffff'}" font-size="14" font-family="VT323" font-weight="bold">
+            <text x="${numPos.x}" y="${numPos.y + 5}" text-anchor="middle" fill="${isCut ? '#1e293b' : '#ffffff'}" font-size="13" font-family="VT323" font-weight="bold">
               #${slice.number}
             </text>
-            ${(!isCut && slice.owner) ? `<text x="${tagPos.x}" y="${tagPos.y + 4}" text-anchor="middle" fill="${isMine ? '#53fc18' : '#fef3c7'}" font-size="13" font-family="VT323">${slice.owner.slice(0,9)}</text>` : ''}
-            ${isCut ? `<text x="${tagPos.x}" y="${tagPos.y + 4}" text-anchor="middle" fill="#0f172a" font-size="13" font-family="VT323">${slice.cutBy}</text>` : ''}
+            ${isCut ? `<text x="${polarToCartesian(cx, cy, 152, midA).x}" y="${polarToCartesian(cx, cy, 152, midA).y + 4}" text-anchor="middle" fill="#0f172a" font-size="12" font-family="VT323">${slice.cutBy}</text>` : ''}
           </g>
+          ${seatHtml}
         `;
       });
 
@@ -1616,7 +1654,7 @@
       const slices = getSlicesArray();
       const slice = slices[index];
       const user = (appState.username || 'Invitado').trim();
-      const mySlice = slices.find(s => s.owner && s.owner.toLowerCase() === user.toLowerCase());
+      const userLower = user.toLowerCase();
 
       if (data.phase === 'decorar') {
         if (data.decorLocked) {
@@ -1624,10 +1662,15 @@
           showToast('🔒 La decoración está bloqueada por el Admin.');
           return;
         }
-        if (!mySlice) {
-          if (slice.owner) {
+        const mySlices = slices.filter(s => s.owner && s.owner.toLowerCase() === userLower);
+        const isMine = slice.owner && slice.owner.toLowerCase() === userLower;
+        const playerCount = Math.max(1, data.players ? Object.keys(data.players).length : 1);
+        const maxPerPlayer = Math.max(1, Math.ceil((data.totalSlices || 12) / playerCount));
+
+        if (!slice.owner) {
+          if (mySlices.length >= maxPerPlayer) {
             soundCut();
-            showToast(`Rebanada #${slice.number} ocupada por @${slice.owner}`);
+            showToast(`Límite alcanzado: máximo ${maxPerPlayer} pedazo(s) por persona (${playerCount} jugadores)`);
             return;
           }
           // Reclamo atómico con transacción para evitar que dos usuarios reclamen la misma a la vez
@@ -1638,7 +1681,7 @@
           }, (err, committed) => {
             if (committed) {
               soundSaved();
-              showToast(`¡Reclamaste la rebanada #${slice.number}!`);
+              showToast(`¡Reclamaste la rebanada #${slice.number}! (${mySlices.length + 1}/${maxPerPlayer})`);
               openSliceEditor(index);
             } else {
               soundCut();
@@ -1646,9 +1689,9 @@
             }
           });
         } else {
-          if (slice.id !== mySlice.id) {
+          if (!isMine) {
             soundCut();
-            showToast(`Solo puedes decorar tu pedazo #${mySlice.number}`);
+            showToast(`Rebanada #${slice.number} ocupada por @${slice.owner}`);
             return;
           }
           openSliceEditor(slice.id);
@@ -1918,11 +1961,11 @@
     // 13. BOSS RAID (5 MINIJUEGOS ALEATORIOS EN VIVO)
     // ======================================================
     const BOSS_GAMES = [
-      { id: 'reaction', title: '⚡ 1. REACCION', duration: 20 },
-      { id: 'race', title: '🏃 2. CARRERA DE TAMALES', duration: 25 },
-      { id: 'dodge', title: '🛡️ 3. ESQUIVA AL JEFE', duration: 60 },
-      { id: 'barrage', title: '🥊 4. LLUVIA DE GOLPES', duration: 20 },
-      { id: 'sequence', title: '👑 5. CODIGO DE LOS REYES', duration: 30 }
+      { id: 'reaction', title: '⚡ 1. REACCION', duration: 20, desc: 'Espera a que la luz se ponga VERDE para atacar al jefe. ¡Si tocas antes, el jefe te pega! El jefe puede lanzar amagues.' },
+      { id: 'race', title: '🏃 2. CARRERA DE TAMALES', duration: 25, desc: 'Toca rapidísimo para llevar tu tamal a la meta (100%). El jefe puede poner obstáculos para frenar a todos.' },
+      { id: 'dodge', title: '🛡️ 3. ESQUIVA AL JEFE', duration: 60, desc: 'Toca la zona VERDE segura antes de que el jefe ataque. Si te pega 3 veces quedas fuera. ¡Sobrevive 1 min!' },
+      { id: 'barrage', title: '🥊 4. LLUVIA DE GOLPES', duration: 20, desc: '¡Golpea al jefe en el centro todo lo que puedas en 20s! El jefe puede activar Escudo (3s) con 6s de cooldown.' },
+      { id: 'sequence', title: '👑 5. CODIGO DE LOS REYES', duration: 30, desc: 'Copia la secuencia de 4 símbolos más rápido que los demás para un golpe crítico. El jefe puede mezclarla.' }
     ];
 
     const SEQ_SYMBOLS = ['👑', '🫔', '☕', '⭐'];
@@ -1942,16 +1985,20 @@
         active: true,
         gameId: picked.id,
         gameTitle: picked.title,
+        gameDesc: picked.desc,
         bossName,
         hp: 1000,
         maxHp: 1000,
         endsAt: now + picked.duration * 1000,
         shieldUntil: 0,
-        reactionState: 'wait', // 'wait' | 'go'
-        reactionGoAt: now + 3000 + Math.floor(Math.random() * 2500),
+        shieldCooldownUntil: 0,
+        reactionState: 'wait',
+        reactionGoAt: now + 2800 + Math.floor(Math.random() * 2500),
+        fakeAlertAt: 0,
         safeZone: Math.floor(Math.random() * 4),
         sequence: randomSequence(),
         obstacleAt: 0,
+        lastHitAt: 0,
         winner: null,
         lastMsg: `¡${bossName} se transformó en el Jefe de los Tamales!`
       };
@@ -1960,12 +2007,19 @@
       soundFanfare();
     }
 
-    function endBossFight(bossDefeated) {
-      if (!appState.roomRef) return;
-      appState.roomRef.child('bossFight').update({
-        active: false,
-        winner: bossDefeated ? 'players' : 'boss'
+    function syncMyBossParticipant(patch) {
+      if (!appState.roomRef || !appState.roomData?.bossFight?.active) return;
+      const key = (appState.username || 'Invitado').trim().toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+      appState.roomRef.child(`bossFight/participants/${key}`).update({
+        name: appState.username,
+        avatar: appState.myAvatar,
+        ...patch
       });
+    }
+
+    function getBossParticipants() {
+      const p = appState.roomData?.bossFight?.participants;
+      return p ? Object.values(p) : [];
     }
 
     function isLocalUserBoss() {
@@ -1983,9 +2037,12 @@
         return;
       }
       soundCut();
+      appState.bossLocal.damage = (appState.bossLocal.damage || 0) + amount;
+      syncMyBossParticipant({ damage: appState.bossLocal.damage, status: `-${amount}!` });
       appState.roomRef.child('bossFight').transaction((curr) => {
         if (!curr || !curr.active) return curr;
         curr.hp = Math.max(0, (curr.hp || 0) - amount);
+        curr.lastHitAt = Date.now();
         if (msg) curr.lastMsg = msg;
         if (curr.hp <= 0) {
           curr.active = false;
@@ -1997,10 +2054,30 @@
 
     function bossActivateShield() {
       if (!appState.roomRef || !isLocalUserBoss()) return;
+      const bf = appState.roomData?.bossFight;
+      const now = Date.now();
+      if (now < (bf?.shieldCooldownUntil || 0)) {
+        const waitSec = Math.ceil((bf.shieldCooldownUntil - now) / 1000);
+        soundClick();
+        showToast(`Escudo en enfriamiento (${waitSec}s)`);
+        return;
+      }
       soundSaved();
       appState.roomRef.child('bossFight').update({
-        shieldUntil: Date.now() + 3000,
+        shieldUntil: now + 3000,
+        shieldCooldownUntil: now + 9000, // 3s activo + 6s cooldown
         lastMsg: `🛡 ¡@${appState.username} activó ESCUDO por 3s!`
+      });
+    }
+
+    function bossFakeReaction() {
+      if (!appState.roomRef || !isLocalUserBoss()) return;
+      const bf = appState.roomData?.bossFight;
+      if (Date.now() >= (bf?.reactionGoAt || 0)) return;
+      soundClick();
+      appState.roomRef.child('bossFight').update({
+        fakeAlertAt: Date.now(),
+        lastMsg: `😈 ¡@${appState.username} hizo un amague! ¡No se adelanten!`
       });
     }
 
@@ -2051,8 +2128,10 @@
       if (isLocalUserBoss()) return;
       soundDrop();
       appState.bossLocal.raceProgress = Math.min(100, appState.bossLocal.raceProgress + 8);
+      syncMyBossParticipant({ raceProgress: appState.bossLocal.raceProgress });
       if (appState.bossLocal.raceProgress >= 100) {
         appState.bossLocal.raceProgress = 0;
+        syncMyBossParticipant({ raceProgress: 0 });
         bossTakeDamage(250, `🏃 ¡@${appState.username} llegó a la meta! (-250 HP)`);
       }
       renderBossFightUI();
@@ -2067,6 +2146,7 @@
       } else {
         soundCut();
         appState.bossLocal.hits += 1;
+        syncMyBossParticipant({ hits: appState.bossLocal.hits });
         if (appState.bossLocal.hits >= 3) {
           showToast('💀 Te pegó 3 veces. ¡Quedaste fuera!');
         } else {
@@ -2113,75 +2193,113 @@
       }
 
       if (appState.bossLocal.lastGameId !== bf.gameId) {
-        appState.bossLocal = { hits: 0, raceProgress: 0, seqInput: [], lastGameId: bf.gameId };
+        appState.bossLocal = { hits: 0, raceProgress: 0, damage: 0, seqInput: [], lastGameId: bf.gameId };
       }
 
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      const iAmBoss = isLocalUserBoss();
-      document.getElementById('bossNameLabel').textContent = `@${bf.bossName}${iAmBoss ? ' (TÚ)' : ''}`;
-      document.getElementById('bossGameTitle').textContent = bf.gameTitle || 'BOSS RAID';
-      document.getElementById('bossCloseAdminBtn').classList.toggle('hidden', !appState.isAdmin);
-
-      const pct = Math.max(0, Math.min(100, (bf.hp / (bf.maxHp || 1000)) * 100));
-      document.getElementById('bossHpText').textContent = `${bf.hp} / ${bf.maxHp || 1000}`;
-      document.getElementById('bossHpBar').style.width = `${pct}%`;
-
-      const shieldActive = Date.now() < (bf.shieldUntil || 0);
+      const participants = getBossParticipants();
+      const playersStrip = participants.length > 0
+        ? `<div class="w-full flex flex-wrap justify-center gap-2 pt-2 border-t-2 border-[#4a2c16]">
+            ${participants.map(p => `
+              <div class="pixel-inset px-2 py-1 flex items-center gap-1.5 text-sm">
+                <div class="w-6 h-6">${renderMonitoSVG(p.avatar || DEFAULT_MONITO)}</div>
+                <span class="text-[#fef3c7]">${p.name}</span>
+                ${bf.gameId === 'dodge' ? `<span>${'❤️'.repeat(Math.max(0, 3 - (p.hits || 0)))}</span>` : ''}
+                ${bf.gameId === 'barrage' ? `<span class="text-[#fcd34d]">${p.damage || 0}</span>` : ''}
+                ${bf.gameId === 'reaction' && p.status ? `<span class="text-[#53fc18]">${p.status}</span>` : ''}
+              </div>`).join('')}
+          </div>`
+        : '';
       document.getElementById('bossShieldBanner').classList.toggle('hidden', !shieldActive);
       document.getElementById('bossFooterStatus').textContent = bf.lastMsg || '';
 
+      const gameMeta = BOSS_GAMES.find(g => g.id === bf.gameId);
+      const introBanner = `<div class="w-full pixel-box px-3 py-2 text-base text-[#fef3c7] bg-[#1a1122] leading-snug">
+        <span class="text-[#fcd34d] font-pixel text-[9px] mr-1">¿DE QUE VA?</span>
+        ${bf.gameDesc || (gameMeta ? gameMeta.desc : '')}
+      </div>`;
+
       const arena = document.getElementById('bossGameArena');
-      const monitoHtml = `<div class="w-24 h-24 mx-auto anim-px-bounce">${renderMonitoSVG(appState.roomData?.monitoConfig)}</div>`;
+      const justHit = (Date.now() - (bf.lastHitAt || 0)) < 350;
+      const monitoAnim = justHit ? 'anim-px-shake' : 'anim-px-bounce';
+      const monitoHtml = `<div class="w-24 h-24 mx-auto ${monitoAnim} ${justHit ? 'brightness-150' : ''}">${renderMonitoSVG(appState.roomData?.monitoConfig)}</div>`;
 
       if (bf.gameId === 'reaction') {
         const isGo = Date.now() >= (bf.reactionGoAt || 0);
+        const isFake = !isGo && (Date.now() - (bf.fakeAlertAt || 0)) < 600;
+        const lightColor = isGo ? 'bg-[#53fc18] shadow-[0_0_20px_#53fc18]' : (isFake ? 'bg-[#f59e0b] shadow-[0_0_18px_#f59e0b]' : 'bg-[#e11d48]');
+        const signalBox = `
+          <div class="flex items-center justify-center gap-3 my-1">
+            <div class="w-12 h-12 border-4 border-black ${lightColor} transition-all"></div>
+            <div class="font-pixel text-xs ${isGo ? 'text-[#53fc18]' : (isFake ? 'text-[#f59e0b]' : 'text-[#fb7185]')}">
+              ${isGo ? '¡AHORA! ¡VERDE!' : (isFake ? '¡AMAGUE!' : 'ESPERA...')}
+            </div>
+          </div>`;
         arena.innerHTML = iAmBoss
-          ? `${monitoHtml}<p class="text-lg text-[#fcd34d]">Eres el Jefe: ¡espera a ver si se adelantan!</p>`
-          : `${monitoHtml}
+          ? `${introBanner}${monitoHtml}${signalBox}
+             <p class="text-base text-[#fcd34d]">Eres el Jefe: lanza amagues antes del verde para engañarlos.</p>
+             <button onclick="bossFakeReaction()" ${isGo ? 'disabled' : ''} class="px-btn ${isGo ? 'px-btn-dark opacity-50' : 'px-btn-gold'} px-6 py-3 text-[10px]">
+               😈 LANZAR AMAGUE
+             </button>`
+          : `${introBanner}${monitoHtml}${signalBox}
              <button onclick="playerReactionTap()" class="px-btn ${isGo ? 'px-btn-green' : 'px-btn-rose'} px-8 py-5 text-sm">
-               ${isGo ? '⚡ ¡ATACA AHORA!' : '⏳ ESPERA LA SEÑAL...'}
+               ${isGo ? '⚡ ¡ATACA AHORA!' : '⏳ NO TOQUES AUN...'}
              </button>`;
       } else if (bf.gameId === 'race') {
+        const hasObstacle = (Date.now() - (bf.obstacleAt || 0)) < 1800;
+        const racers = participants.length > 0 ? participants : [{ name: appState.username, avatar: appState.myAvatar, raceProgress: appState.bossLocal.raceProgress }];
+        const lanesHtml = racers.map(r => {
+          const pct = Math.min(90, r.raceProgress || 0);
+          return `<div class="w-full space-y-0.5">
+            <div class="flex justify-between text-sm text-[#fef3c7]"><span>@${r.name}</span><span class="text-[#53fc18]">${r.raceProgress || 0}%</span></div>
+            <div class="relative w-full h-10 pixel-inset bg-[#120c18] overflow-hidden flex items-center">
+              <div class="absolute right-2 text-xl">🏁</div>
+              ${hasObstacle ? `<div class="absolute left-1/2 -translate-x-1/2 text-xl anim-px-bounce">🚧</div>` : ''}
+              <div class="absolute flex items-center gap-0.5 transition-all duration-100" style="left:${pct}%">
+                <div class="w-7 h-7">${renderMonitoSVG(r.avatar || DEFAULT_MONITO)}</div>
+                <span class="text-xl">🫔</span>
+              </div>
+            </div>
+          </div>`;
+        }).join('');
         arena.innerHTML = iAmBoss
-          ? `${monitoHtml}
-             <p class="text-lg text-[#fcd34d]">¡Frena la Carrera de Tamales!</p>
+          ? `${introBanner}${monitoHtml}
+             <div class="w-full space-y-1.5 max-h-40 overflow-y-auto pr-1">${lanesHtml}</div>
              <button onclick="bossDropObstacle()" class="px-btn px-btn-rose px-6 py-3 text-[10px]">
                🚧 PONER OBSTACULO
              </button>`
-          : `<div class="w-full space-y-2">
-               <div class="w-full h-5 pixel-inset bg-[#0d0812]">
-                 <div class="h-full bg-[#53fc18] transition-all" style="width:${appState.bossLocal.raceProgress}%"></div>
-               </div>
-               <div class="text-base text-[#53fc18]">Tu progreso: ${appState.bossLocal.raceProgress}%</div>
-             </div>
+          : `${introBanner}
+             <div class="w-full space-y-1.5 max-h-44 overflow-y-auto pr-1">${lanesHtml}</div>
              <button onclick="playerRaceTap()" class="px-btn px-btn-gold px-8 py-4 text-[11px]">
                🏃 ¡AVANZAR! (TAP RAPIDO)
              </button>`;
       } else if (bf.gameId === 'dodge') {
         if (!iAmBoss && appState.bossLocal.hits >= 3) {
-          arena.innerHTML = `<div class="text-5xl">💀</div><p class="text-xl text-[#fb7185]">Quedaste fuera (3 golpes). ¡Anima a tu equipo!</p>`;
+          arena.innerHTML = `${introBanner}<div class="text-5xl">💀</div><p class="text-xl text-[#fb7185]">Quedaste fuera (3 golpes). ¡Anima a tu equipo!</p>`;
         } else {
           const zones = [0, 1, 2, 3].map(z => {
             const isSafe = z === bf.safeZone;
             return `<button onclick="${iAmBoss ? `bossAttackZone(${z})` : `playerDodgeTap(${z})`}"
-              class="px-btn ${iAmBoss ? 'px-btn-rose' : (isSafe ? 'px-btn-green' : 'px-btn-dark')} py-5 text-[10px]">
-              ${iAmBoss ? `🔥 ATACAR #${z + 1}` : (isSafe ? `✅ SEGURA #${z + 1}` : `⚠ ZONA #${z + 1}`)}
+              class="px-btn ${iAmBoss ? 'px-btn-rose' : (isSafe ? 'px-btn-green' : 'px-btn-dark')} py-5 text-[10px] flex flex-col items-center gap-1">
+              <span class="text-2xl">${iAmBoss ? '🔥' : (isSafe ? '✅' : '💀')}</span>
+              <span>${iAmBoss ? `ATACAR #${z + 1}` : (isSafe ? `SEGURA #${z + 1}` : `PELIGRO #${z + 1}`)}</span>
             </button>`;
           }).join('');
-          arena.innerHTML = `${monitoHtml}
+          arena.innerHTML = `${introBanner}${monitoHtml}
             <div class="grid grid-cols-2 gap-3 w-full max-w-sm">${zones}</div>
-            ${!iAmBoss ? `<div class="text-base text-[#fb7185]">Golpes recibidos: ${appState.bossLocal.hits} / 3</div>` : ''}`;
+            ${!iAmBoss ? `<div class="text-base text-[#fb7185]">Vidas restantes: ${'❤️'.repeat(Math.max(0, 3 - appState.bossLocal.hits))}${'🖤'.repeat(Math.min(3, appState.bossLocal.hits))}</div>` : ''}`;
         }
       } else if (bf.gameId === 'barrage') {
+        const cdLeft = Math.max(0, Math.ceil(((bf.shieldCooldownUntil || 0) - Date.now()) / 1000));
+        const shieldOnCd = cdLeft > 0;
         arena.innerHTML = iAmBoss
-          ? `${monitoHtml}
+          ? `${introBanner}${monitoHtml}
              <p class="text-lg text-[#fcd34d]">¡Protege tu vida con el escudo!</p>
-             <button onclick="bossActivateShield()" class="px-btn px-btn-green px-6 py-4 text-[11px]">
-               🛡 ACTIVAR ESCUDO (3s)
+             <button onclick="bossActivateShield()" ${shieldOnCd ? 'disabled' : ''} class="px-btn ${shieldOnCd ? 'px-btn-dark opacity-60' : 'px-btn-green'} px-6 py-4 text-[11px]">
+               ${shieldActive ? '🛡 ESCUDO ACTIVO (3s)' : (shieldOnCd ? `⏳ RECARGANDO (${cdLeft}s)` : '🛡 ACTIVAR ESCUDO (3s)')}
              </button>`
-          : `<button onclick="bossTakeDamage(35, '🥊 ¡@' + appState.username + ' golpeó al jefe!')" class="cursor-pointer active:scale-95 transition-transform">
+          : `${introBanner}
+             <button onclick="bossTakeDamage(35, '🥊 ¡@' + appState.username + ' golpeó al jefe!')" class="cursor-pointer active:scale-95 transition-transform relative">
+               ${justHit ? `<div class="absolute -top-3 right-0 font-pixel text-xs text-[#fcd34d]">-35!</div>` : ''}
                ${monitoHtml}
              </button>
              <button onclick="bossTakeDamage(35, '🥊 ¡@' + appState.username + ' golpeó al jefe!')" class="px-btn px-btn-rose px-8 py-4 text-[11px]">
@@ -2190,18 +2308,23 @@
       } else if (bf.gameId === 'sequence') {
         const seqStr = (bf.sequence || []).map(i => SEQ_SYMBOLS[i]).join(' ');
         const btns = SEQ_SYMBOLS.map((sym, idx) =>
-          `<button onclick="playerSeqTap(${idx})" class="px-btn px-btn-dark py-4 text-2xl">${sym}</button>`
+          `<button onclick="playerSeqTap(${idx})" class="px-btn px-btn-dark py-4 text-3xl">${sym}</button>`
         ).join('');
         arena.innerHTML = iAmBoss
-          ? `${monitoHtml}
-             <div class="text-2xl tracking-widest pixel-inset px-4 py-2">${seqStr}</div>
+          ? `${introBanner}${monitoHtml}
+             <div class="text-3xl tracking-widest pixel-inset px-5 py-2 border-2 border-[#fcd34d]">${seqStr}</div>
              <button onclick="bossShuffleSequence()" class="px-btn px-btn-gold px-6 py-3 text-[10px]">
                🔀 MEZCLAR SECUENCIA
              </button>`
-          : `<div class="text-base text-[#fcd34d]">Copia la secuencia:</div>
-             <div class="text-3xl tracking-widest pixel-inset px-4 py-2">${seqStr}</div>
+          : `${introBanner}
+             <div class="text-base text-[#fcd34d]">Copia la secuencia en orden:</div>
+             <div class="text-3xl tracking-widest pixel-inset px-5 py-2 border-2 border-[#fcd34d]">${seqStr}</div>
              <div class="grid grid-cols-4 gap-2 w-full max-w-sm">${btns}</div>
-             <div class="text-base text-[#53fc18]">Llevas: ${appState.bossLocal.seqInput.map(i => SEQ_SYMBOLS[i]).join(' ')}</div>`;
+             <div class="text-lg text-[#53fc18] min-h-[28px]">Llevas: ${appState.bossLocal.seqInput.map(i => SEQ_SYMBOLS[i]).join(' ') || '...'}</div>`;
+      }
+
+      if (bf.gameId !== 'race' && playersStrip) {
+        arena.innerHTML += playersStrip;
       }
 
       if (!appState.bossTimerInterval) {
@@ -2211,15 +2334,65 @@
           const left = Math.max(0, Math.ceil((cur.endsAt - Date.now()) / 1000));
           const tb = document.getElementById('bossTimerBadge');
           if (tb) tb.textContent = `${left}s`;
-          if (cur.gameId === 'reaction') renderBossFightUI();
+          if (cur.gameId === 'reaction' || cur.gameId === 'barrage' || cur.gameId === 'race') renderBossFightUI();
           if (left <= 0 && appState.isAdmin) endBossFight(false);
-        }, 500);
+        }, 400);
       }
     }
 
     // ======================================================
-    // 14. DASHBOARD, TOOLTIP, TOAST Y CONFETI PIXELADO
+    // 14. AVATAR PERSONAL, DASHBOARD, TOOLTIP, TOAST Y CONFETI
     // ======================================================
+    function openAvatarModal() {
+      soundClick();
+      renderAvatarModalOptions();
+      document.getElementById('avatarModal').classList.remove('hidden');
+      document.getElementById('avatarModal').classList.add('flex');
+    }
+
+    function closeAvatarModal() {
+      document.getElementById('avatarModal').classList.add('hidden');
+      document.getElementById('avatarModal').classList.remove('flex');
+    }
+
+    function setMyAvatarOption(group, id) {
+      soundClick();
+      appState.myAvatar[group] = id;
+      renderAvatarModalOptions();
+    }
+
+    function randomizeMyAvatar() {
+      soundDrop();
+      ['color', 'hat', 'outfit', 'face', 'hand'].forEach(g => {
+        const list = MONITO_OPTIONS[g];
+        appState.myAvatar[g] = list[Math.floor(Math.random() * list.length)].id;
+      });
+      renderAvatarModalOptions();
+    }
+
+    function renderAvatarModalOptions() {
+      document.getElementById('myAvatarPreview').innerHTML = renderMonitoSVG(appState.myAvatar);
+      ['color', 'hat', 'outfit', 'face', 'hand'].forEach(group => {
+        const el = document.getElementById(`avatar-opts-${group}`);
+        if (!el) return;
+        el.innerHTML = MONITO_OPTIONS[group].map(item => `
+          <button onclick="setMyAvatarOption('${group}','${item.id}')"
+                  class="px-btn ${appState.myAvatar[group] === item.id ? 'px-btn-gold' : 'px-btn-dark'} px-2 py-1 text-[8px]">
+            ${item.label}
+          </button>`).join('');
+      });
+    }
+
+    function saveMyAvatar() {
+      soundSaved();
+      if (appState.roomRef) {
+        const safeUserKey = (appState.username || 'Invitado').trim().toLowerCase().replace(/[.#$\[\]\/]/g, '_');
+        appState.roomRef.child(`players/${safeUserKey}/avatar`).set(appState.myAvatar);
+      }
+      closeAvatarModal();
+      showToast('✓ ¡Tu avatar quedó listo en la mesa!');
+    }
+
     function renderUserDashboard() {
       const data = appState.roomData;
       if (!data) return;
