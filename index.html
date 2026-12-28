@@ -741,6 +741,41 @@
     </div>
   </div>
 
+  <!-- MODAL: BOSS RAID (5 MINIJUEGOS EN VIVO) -->
+  <div id="bossRaidModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-3 sm:p-6">
+    <div class="w-full max-w-2xl pixel-box-gold p-4 sm:p-5 flex flex-col gap-3 max-h-[95vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 border-b-2 border-[#78350f] pb-2">
+        <div>
+          <h2 id="bossGameTitle" class="text-xs sm:text-sm text-[#fcd34d]">⚔ BOSS RAID</h2>
+          <p id="bossSubtitle" class="text-lg text-[#fb7185]">JEFE: @Usuario</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="bossTimerBadge" class="pixel-inset px-2.5 py-1 text-base text-[#53fc18]">20s</span>
+          <button onclick="endBossFight(false)" class="px-btn px-btn-rose px-2 py-1 text-[8px]" title="Cerrar pelea">X</button>
+        </div>
+      </div>
+
+      <!-- Barra de vida del Jefe -->
+      <div class="space-y-1">
+        <div class="flex justify-between text-base">
+          <span class="text-[#fcd34d]">HP DEL JEFE</span>
+          <span id="bossHpText" class="text-white">1000 / 1000</span>
+        </div>
+        <div class="w-full h-5 pixel-inset bg-[#120c18] overflow-hidden">
+          <div id="bossHpBar" class="h-full bg-[#e11d48] transition-all duration-150" style="width:100%"></div>
+        </div>
+        <div id="bossShieldBanner" class="hidden text-center font-pixel text-[9px] text-[#53fc18] py-1">
+          🛡 ¡ESCUDO ACTIVO!
+        </div>
+      </div>
+
+      <!-- Arena dinámica del minijuego -->
+      <div id="bossGameArena" class="pixel-inset p-4 flex flex-col items-center justify-center gap-3 min-h-[240px]"></div>
+
+      <div id="bossFooterStatus" class="text-center text-lg text-[#fef3c7] min-h-[26px]"></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toastMsg" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden pixel-box-gold text-[#fef3c7] text-lg px-4 py-2"></div>
 
@@ -1003,6 +1038,7 @@
         adminPassword,
         phase: 'decorar',
         decorLocked: false,
+        turnIndex: 0,
         totalSlices,
         totalMonitos,
         monitoConfig: { ...DEFAULT_MONITO },
@@ -1201,6 +1237,7 @@
       appState.roomRef.update({
         phase: 'decorar',
         decorLocked: false,
+        turnIndex: 0,
         slices: generateFreshSlices(total, monitos),
         losers: [],
         survivors: [],
@@ -1268,22 +1305,48 @@
       return arr;
     }
 
+    function getOrderedPlayers() {
+      const players = appState.roomData?.players;
+      if (!players) return [];
+      return Object.entries(players)
+        .map(([key, val]) => ({ key, name: val.name || key, joinedAt: val.joinedAt || 0 }))
+        .sort((a, b) => a.joinedAt - b.joinedAt);
+    }
+
+    function getCurrentTurnPlayer() {
+      const list = getOrderedPlayers();
+      if (list.length === 0) return null;
+      const idx = (appState.roomData?.turnIndex || 0) % list.length;
+      return list[idx];
+    }
+
+    function advanceTurn() {
+      if (!appState.roomRef) return;
+      const list = getOrderedPlayers();
+      if (list.length === 0) return;
+      appState.roomRef.child('turnIndex').transaction(curr => ((curr || 0) + 1) % list.length);
+    }
+
     function renderAdminControlPanel() {
       const data = appState.roomData;
+      if (!data) return;
       const slices = getSlicesArray();
 
       const bDec = document.getElementById('btnPhaseDecorate');
       const bPlay = document.getElementById('btnPhasePlay');
+      const lblDec = document.getElementById('lblDecorActive');
+      const lblPlay = document.getElementById('lblPlayActive');
+
       if (data.phase === 'decorar') {
         bDec.className = 'px-btn px-btn-gold w-full py-3 px-3 text-[10px] flex justify-between items-center';
         bPlay.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
-        document.getElementById('lblDecorActive').textContent = 'ACTIVA';
-        document.getElementById('lblPlayActive').textContent = 'OFF';
+        if (lblDec) lblDec.textContent = 'ACTIVA';
+        if (lblPlay) lblPlay.textContent = 'OFF';
       } else {
         bDec.className = 'px-btn px-btn-dark w-full py-3 px-3 text-[10px] flex justify-between items-center';
         bPlay.className = 'px-btn px-btn-green w-full py-3 px-3 text-[10px] flex justify-between items-center';
-        document.getElementById('lblDecorActive').textContent = 'OFF';
-        document.getElementById('lblPlayActive').textContent = 'ACTIVA';
+        if (lblDec) lblDec.textContent = 'OFF';
+        if (lblPlay) lblPlay.textContent = 'ACTIVA';
       }
 
       const bLock = document.getElementById('btnToggleLockDecorate');
@@ -1662,15 +1725,14 @@
           showToast('🔒 La decoración está bloqueada por el Admin.');
           return;
         }
-        const mySlices = slices.filter(s => s.owner && s.owner.toLowerCase() === userLower);
+        const turnPlayer = getCurrentTurnPlayer();
+        const isMyTurn = !turnPlayer || turnPlayer.name.trim().toLowerCase() === userLower;
         const isMine = slice.owner && slice.owner.toLowerCase() === userLower;
-        const playerCount = Math.max(1, data.players ? Object.keys(data.players).length : 1);
-        const maxPerPlayer = Math.max(1, Math.ceil((data.totalSlices || 12) / playerCount));
 
         if (!slice.owner) {
-          if (mySlices.length >= maxPerPlayer) {
+          if (!isMyTurn) {
             soundCut();
-            showToast(`Límite alcanzado: máximo ${maxPerPlayer} pedazo(s) por persona (${playerCount} jugadores)`);
+            showToast(`⏳ Es el turno de @${turnPlayer.name}`);
             return;
           }
           // Reclamo atómico con transacción para evitar que dos usuarios reclamen la misma a la vez
@@ -1681,7 +1743,8 @@
           }, (err, committed) => {
             if (committed) {
               soundSaved();
-              showToast(`¡Reclamaste la rebanada #${slice.number}! (${mySlices.length + 1}/${maxPerPlayer})`);
+              advanceTurn();
+              showToast(`¡Reclamaste la rebanada #${slice.number}! Sigue el siguiente turno.`);
               openSliceEditor(index);
             } else {
               soundCut();
@@ -1697,6 +1760,12 @@
           openSliceEditor(slice.id);
         }
       } else {
+        const turnPlayer = getCurrentTurnPlayer();
+        if (turnPlayer && turnPlayer.name.trim().toLowerCase() !== userLower) {
+          soundCut();
+          showToast(`⏳ Es el turno de cortar de @${turnPlayer.name}`);
+          return;
+        }
         attemptCutSlice(index);
       }
     }
@@ -1880,6 +1949,7 @@
           showToast('Alguien cortó esa rebanada justo antes');
           return;
         }
+        advanceTurn();
         const decorator = slice.owner ? `@${slice.owner}` : 'nadie';
         if (slice.hasMonito) {
           appState.roomRef.child('losers').push({
@@ -2192,9 +2262,23 @@
         return;
       }
 
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
       if (appState.bossLocal.lastGameId !== bf.gameId) {
         appState.bossLocal = { hits: 0, raceProgress: 0, damage: 0, seqInput: [], lastGameId: bf.gameId };
       }
+
+      const iAmBoss = isLocalUserBoss();
+      const shieldActive = Date.now() < (bf.shieldUntil || 0);
+      const hpPct = Math.max(0, Math.min(100, Math.round(((bf.hp || 0) / (bf.maxHp || 1000)) * 100)));
+      const timeLeft = Math.max(0, Math.ceil(((bf.endsAt || 0) - Date.now()) / 1000));
+
+      document.getElementById('bossGameTitle').textContent = bf.gameTitle || '⚔ BOSS RAID';
+      document.getElementById('bossSubtitle').textContent = `JEFE: @${bf.bossName}`;
+      document.getElementById('bossTimerBadge').textContent = `${timeLeft}s`;
+      document.getElementById('bossHpText').textContent = `${bf.hp || 0} / ${bf.maxHp || 1000}`;
+      document.getElementById('bossHpBar').style.width = `${hpPct}%`;
 
       const participants = getBossParticipants();
       const playersStrip = participants.length > 0
@@ -2340,6 +2424,19 @@
       }
     }
 
+    function endBossFight(playersWon) {
+      if (!appState.roomRef) return;
+      if (appState.bossTimerInterval) {
+        clearInterval(appState.bossTimerInterval);
+        appState.bossTimerInterval = null;
+      }
+      appState.roomRef.child('bossFight').update({
+        active: false,
+        winner: playersWon ? 'players' : 'boss',
+        lastMsg: playersWon ? '¡Los jugadores derrotaron al Jefe!' : '¡Se acabó el tiempo! El Jefe sobrevivió.'
+      });
+    }
+
     // ======================================================
     // 14. AVATAR PERSONAL, DASHBOARD, TOOLTIP, TOAST Y CONFETI
     // ======================================================
@@ -2406,6 +2503,8 @@
       const sub = document.getElementById('userBannerSubtitle');
       const editBtn = document.getElementById('userOpenEditorBtn');
       const relBtn = document.getElementById('userReleaseBtn');
+      const turnPlayer = getCurrentTurnPlayer();
+      const turnLabel = turnPlayer ? `Turno de @${turnPlayer.name}` : 'Turno libre';
 
       if (data.phase === 'decorar') {
         if (data.decorLocked) {
@@ -2420,16 +2519,18 @@
           banner.className = 'pixel-box-green p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
           icon.textContent = '🎨';
           title.className = 'text-[11px] font-pixel text-[#53fc18]';
-          title.textContent = `TU PEDAZO: #${mySlice.number}`;
-          sub.textContent = 'Haz clic en tu rebanada para editarla o presiona el botón.';
+          title.textContent = `TU PEDAZO: #${mySlice.number} · ${turnLabel}`;
+          sub.textContent = 'Haz clic en tu rebanada para editarla o espera tu turno para tomar otro.';
           editBtn.classList.remove('hidden');
           relBtn.classList.remove('hidden');
         } else {
           banner.className = 'pixel-box-gold p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
           icon.textContent = '👆';
           title.className = 'text-[11px] font-pixel text-[#fcd34d]';
-          title.textContent = `ELIGE TU PEDAZO, @${user}`;
-          sub.textContent = 'Haz clic en una rebanada libre para reclamarla y decorarla.';
+          title.textContent = turnPlayer && turnPlayer.name.toLowerCase() === user.toLowerCase()
+            ? `¡ES TU TURNO, @${user}!`
+            : `ESPERANDO: ${turnLabel}`;
+          sub.textContent = 'Toman una rebanada por turnos hasta que se terminen.';
           editBtn.classList.add('hidden');
           relBtn.classList.add('hidden');
         }
@@ -2437,8 +2538,8 @@
         banner.className = 'pixel-box-green p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3';
         icon.textContent = '🔪';
         title.className = 'text-[11px] font-pixel text-[#53fc18]';
-        title.textContent = '¡HORA DE PARTIR LA ROSCA!';
-        sub.textContent = 'Elige cualquier rebanada disponible para cortarla.';
+        title.textContent = `¡HORA DE PARTIR! · ${turnLabel}`;
+        sub.textContent = 'Cada jugador corta una rebanada cuando le toca su turno.';
         editBtn.classList.add('hidden');
         relBtn.classList.add('hidden');
       }
