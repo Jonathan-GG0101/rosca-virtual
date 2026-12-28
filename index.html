@@ -1735,6 +1735,15 @@
             showToast(`⏳ Es el turno de @${turnPlayer.name}`);
             return;
           }
+          // Límite justo por persona para que nadie acapare toda la rosca
+          const activePlayers = getOrderedPlayers().length || 1;
+          const maxPerPlayer = Math.ceil((data.totalSlices || 12) / activePlayers);
+          const myOwnedCount = slices.filter(s => s.owner && s.owner.trim().toLowerCase() === userLower).length;
+          if (myOwnedCount >= maxPerPlayer) {
+            soundCut();
+            showToast(`¡Ya tienes tu máximo (${maxPerPlayer} pedazos)! Deja para los demás.`);
+            return;
+          }
           // Reclamo atómico con transacción para evitar que dos usuarios reclamen la misma a la vez
           const sliceRef = appState.roomRef.child(`slices/${index}/owner`);
           sliceRef.transaction((currentOwner) => {
@@ -2065,9 +2074,13 @@
         reactionState: 'wait',
         reactionGoAt: now + 2800 + Math.floor(Math.random() * 2500),
         fakeAlertAt: 0,
+        fakeCooldownUntil: 0,
         safeZone: Math.floor(Math.random() * 4),
+        attackCooldownUntil: 0,
         sequence: randomSequence(),
+        shuffleCooldownUntil: 0,
         obstacleAt: 0,
+        obstacleCooldownUntil: 0,
         lastHitAt: 0,
         winner: null,
         lastMsg: `¡${bossName} se transformó en el Jefe de los Tamales!`
@@ -2143,39 +2156,74 @@
     function bossFakeReaction() {
       if (!appState.roomRef || !isLocalUserBoss()) return;
       const bf = appState.roomData?.bossFight;
-      if (Date.now() >= (bf?.reactionGoAt || 0)) return;
+      const now = Date.now();
+      if (now >= (bf?.reactionGoAt || 0)) return;
+      if (now < (bf?.fakeCooldownUntil || 0)) {
+        const waitSec = Math.ceil((bf.fakeCooldownUntil - now) / 1000);
+        soundClick();
+        showToast(`Amague en enfriamiento (${waitSec}s)`);
+        return;
+      }
       soundClick();
       appState.roomRef.child('bossFight').update({
-        fakeAlertAt: Date.now(),
+        fakeAlertAt: now,
+        fakeCooldownUntil: now + 3000,
         lastMsg: `😈 ¡@${appState.username} hizo un amague! ¡No se adelanten!`
       });
     }
 
     function bossDropObstacle() {
       if (!appState.roomRef || !isLocalUserBoss()) return;
+      const bf = appState.roomData?.bossFight;
+      const now = Date.now();
+      if (now < (bf?.obstacleCooldownUntil || 0)) {
+        const waitSec = Math.ceil((bf.obstacleCooldownUntil - now) / 1000);
+        soundClick();
+        showToast(`Obstáculo en enfriamiento (${waitSec}s)`);
+        return;
+      }
       soundCut();
       appState.roomRef.child('bossFight').update({
-        obstacleAt: Date.now(),
+        obstacleAt: now,
+        obstacleCooldownUntil: now + 4000,
         lastMsg: `🚧 ¡@${appState.username} puso un obstáculo en la pista!`
       });
     }
 
     function bossAttackZone(zoneIdx) {
       if (!appState.roomRef || !isLocalUserBoss()) return;
+      const bf = appState.roomData?.bossFight;
+      const now = Date.now();
+      if (now < (bf?.attackCooldownUntil || 0)) {
+        const waitSec = Math.ceil((bf.attackCooldownUntil - now) / 1000);
+        soundClick();
+        showToast(`Ataque en enfriamiento (${waitSec}s)`);
+        return;
+      }
       soundCut();
       // The clicked zone becomes the NEW attack zone; safeZone is shifted
       const newSafe = (zoneIdx + 1 + Math.floor(Math.random() * 3)) % 4;
       appState.roomRef.child('bossFight').update({
         safeZone: newSafe,
+        attackCooldownUntil: now + 2000,
         lastMsg: `🔥 ¡@${appState.username} atacó! ¡Corre a la zona segura!`
       });
     }
 
     function bossShuffleSequence() {
       if (!appState.roomRef || !isLocalUserBoss()) return;
+      const bf = appState.roomData?.bossFight;
+      const now = Date.now();
+      if (now < (bf?.shuffleCooldownUntil || 0)) {
+        const waitSec = Math.ceil((bf.shuffleCooldownUntil - now) / 1000);
+        soundClick();
+        showToast(`Mezcla en enfriamiento (${waitSec}s)`);
+        return;
+      }
       soundClick();
       appState.roomRef.child('bossFight').update({
         sequence: randomSequence(),
+        shuffleCooldownUntil: now + 5000,
         lastMsg: `🔀 ¡@${appState.username} mezcló el Código de los Reyes!`
       });
     }
@@ -2310,6 +2358,8 @@
       if (bf.gameId === 'reaction') {
         const isGo = Date.now() >= (bf.reactionGoAt || 0);
         const isFake = !isGo && (Date.now() - (bf.fakeAlertAt || 0)) < 600;
+        const fakeCdLeft = Math.max(0, Math.ceil(((bf.fakeCooldownUntil || 0) - Date.now()) / 1000));
+        const fakeDisabled = isGo || fakeCdLeft > 0;
         const lightColor = isGo ? 'bg-[#53fc18] shadow-[0_0_20px_#53fc18]' : (isFake ? 'bg-[#f59e0b] shadow-[0_0_18px_#f59e0b]' : 'bg-[#e11d48]');
         const signalBox = `
           <div class="flex items-center justify-center gap-3 my-1">
@@ -2321,8 +2371,8 @@
         arena.innerHTML = iAmBoss
           ? `${introBanner}${monitoHtml}${signalBox}
              <p class="text-base text-[#fcd34d]">Eres el Jefe: lanza amagues antes del verde para engañarlos.</p>
-             <button onclick="bossFakeReaction()" ${isGo ? 'disabled' : ''} class="px-btn ${isGo ? 'px-btn-dark opacity-50' : 'px-btn-gold'} px-6 py-3 text-[10px]">
-               😈 LANZAR AMAGUE
+             <button onclick="bossFakeReaction()" ${fakeDisabled ? 'disabled' : ''} class="px-btn ${fakeDisabled ? 'px-btn-dark opacity-50' : 'px-btn-gold'} px-6 py-3 text-[10px]">
+               ${fakeCdLeft > 0 ? `⏳ AMAGUE (${fakeCdLeft}s)` : '😈 LANZAR AMAGUE'}
              </button>`
           : `${introBanner}${monitoHtml}${signalBox}
              <button onclick="playerReactionTap()" class="px-btn ${isGo ? 'px-btn-green' : 'px-btn-rose'} px-8 py-5 text-sm">
@@ -2330,6 +2380,7 @@
              </button>`;
       } else if (bf.gameId === 'race') {
         const hasObstacle = (Date.now() - (bf.obstacleAt || 0)) < 1800;
+        const obsCdLeft = Math.max(0, Math.ceil(((bf.obstacleCooldownUntil || 0) - Date.now()) / 1000));
         const racers = participants.length > 0 ? participants : [{ name: appState.username, avatar: appState.myAvatar, raceProgress: appState.bossLocal.raceProgress }];
         const lanesHtml = racers.map(r => {
           const pct = Math.min(90, r.raceProgress || 0);
@@ -2348,8 +2399,8 @@
         arena.innerHTML = iAmBoss
           ? `${introBanner}${monitoHtml}
              <div class="w-full space-y-1.5 max-h-40 overflow-y-auto pr-1">${lanesHtml}</div>
-             <button onclick="bossDropObstacle()" class="px-btn px-btn-rose px-6 py-3 text-[10px]">
-               🚧 PONER OBSTACULO
+             <button onclick="bossDropObstacle()" ${obsCdLeft > 0 ? 'disabled' : ''} class="px-btn ${obsCdLeft > 0 ? 'px-btn-dark opacity-50' : 'px-btn-rose'} px-6 py-3 text-[10px]">
+               ${obsCdLeft > 0 ? `⏳ OBSTACULO (${obsCdLeft}s)` : '🚧 PONER OBSTACULO'}
              </button>`
           : `${introBanner}
              <div class="w-full space-y-1.5 max-h-44 overflow-y-auto pr-1">${lanesHtml}</div>
@@ -2357,15 +2408,16 @@
                🏃 ¡AVANZAR! (TAP RAPIDO)
              </button>`;
       } else if (bf.gameId === 'dodge') {
+        const atkCdLeft = Math.max(0, Math.ceil(((bf.attackCooldownUntil || 0) - Date.now()) / 1000));
         if (!iAmBoss && appState.bossLocal.hits >= 3) {
           arena.innerHTML = `${introBanner}<div class="text-5xl">💀</div><p class="text-xl text-[#fb7185]">Quedaste fuera (3 golpes). ¡Anima a tu equipo!</p>`;
         } else {
           const zones = [0, 1, 2, 3].map(z => {
             const isSafe = z === bf.safeZone;
-            return `<button onclick="${iAmBoss ? `bossAttackZone(${z})` : `playerDodgeTap(${z})`}"
-              class="px-btn ${iAmBoss ? 'px-btn-rose' : (isSafe ? 'px-btn-green' : 'px-btn-dark')} py-5 text-[10px] flex flex-col items-center gap-1">
+            return `<button onclick="${iAmBoss ? `bossAttackZone(${z})` : `playerDodgeTap(${z})`}" ${iAmBoss && atkCdLeft > 0 ? 'disabled' : ''}
+              class="px-btn ${iAmBoss ? (atkCdLeft > 0 ? 'px-btn-dark opacity-50' : 'px-btn-rose') : (isSafe ? 'px-btn-green' : 'px-btn-dark')} py-5 text-[10px] flex flex-col items-center gap-1">
               <span class="text-2xl">${iAmBoss ? '🔥' : (isSafe ? '✅' : '💀')}</span>
-              <span>${iAmBoss ? `ATACAR #${z + 1}` : (isSafe ? `SEGURA #${z + 1}` : `PELIGRO #${z + 1}`)}</span>
+              <span>${iAmBoss ? (atkCdLeft > 0 ? `ESPERA (${atkCdLeft}s)` : `ATACAR #${z + 1}`) : (isSafe ? `SEGURA #${z + 1}` : `PELIGRO #${z + 1}`)}</span>
             </button>`;
           }).join('');
           arena.innerHTML = `${introBanner}${monitoHtml}
@@ -2391,14 +2443,15 @@
              </button>`;
       } else if (bf.gameId === 'sequence') {
         const seqStr = (bf.sequence || []).map(i => SEQ_SYMBOLS[i]).join(' ');
+        const shufCdLeft = Math.max(0, Math.ceil(((bf.shuffleCooldownUntil || 0) - Date.now()) / 1000));
         const btns = SEQ_SYMBOLS.map((sym, idx) =>
           `<button onclick="playerSeqTap(${idx})" class="px-btn px-btn-dark py-4 text-3xl">${sym}</button>`
         ).join('');
         arena.innerHTML = iAmBoss
           ? `${introBanner}${monitoHtml}
              <div class="text-3xl tracking-widest pixel-inset px-5 py-2 border-2 border-[#fcd34d]">${seqStr}</div>
-             <button onclick="bossShuffleSequence()" class="px-btn px-btn-gold px-6 py-3 text-[10px]">
-               🔀 MEZCLAR SECUENCIA
+             <button onclick="bossShuffleSequence()" ${shufCdLeft > 0 ? 'disabled' : ''} class="px-btn ${shufCdLeft > 0 ? 'px-btn-dark opacity-50' : 'px-btn-gold'} px-6 py-3 text-[10px]">
+               ${shufCdLeft > 0 ? `⏳ MEZCLAR (${shufCdLeft}s)` : '🔀 MEZCLAR SECUENCIA'}
              </button>`
           : `${introBanner}
              <div class="text-base text-[#fcd34d]">Copia la secuencia en orden:</div>
@@ -2418,7 +2471,7 @@
           const left = Math.max(0, Math.ceil((cur.endsAt - Date.now()) / 1000));
           const tb = document.getElementById('bossTimerBadge');
           if (tb) tb.textContent = `${left}s`;
-          if (cur.gameId === 'reaction' || cur.gameId === 'barrage' || cur.gameId === 'race') renderBossFightUI();
+          renderBossFightUI();
           if (left <= 0 && appState.isAdmin) endBossFight(false);
         }, 400);
       }
