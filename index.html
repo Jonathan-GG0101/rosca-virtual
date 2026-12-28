@@ -636,6 +636,21 @@
           </div>
 
           <div class="pt-3 border-t-2 border-[#4a2c16] space-y-2.5">
+            <div class="pixel-inset p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-pixel text-[#fcd34d]">2. CAPA / FORMA</span>
+                <span id="selectedToppingBadge" class="text-sm text-[#a8a29e]">Ninguno</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="bringSelectedForward()" class="px-btn px-btn-dark py-1.5 text-[8px]">▲ FRENTE</button>
+                <button onclick="sendSelectedBackward()" class="px-btn px-btn-dark py-1.5 text-[8px]">▼ ATRAS</button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="rotateSelectedTopping(45)" class="px-btn px-btn-dark py-1.5 text-[8px]">↻ 45°</button>
+                <button onclick="scaleSelectedTopping(-0.2)" class="px-btn px-btn-dark py-1.5 text-[8px]">- TAM</button>
+                <button onclick="scaleSelectedTopping(0.2)" class="px-btn px-btn-dark py-1.5 text-[8px]">+ TAM</button>
+              </div>
+            </div>
             <button onclick="undoLastTopping()" class="px-btn px-btn-dark w-full py-2.5 text-[9px]">
               ↩ DESHACER ULTIMO
             </button>
@@ -842,6 +857,7 @@
       roomData: null, // Sincronizado desde Firebase
       editingSliceIndex: null,
       selectedIngredient: 'azucar_blanca',
+      selectedToppingIdx: null,
       tempToppings: [],
       draggingIdx: null,
       lastMonitoUser: null,
@@ -1705,7 +1721,9 @@
             const r = innerR + 16 + (1 - ny) * (outerR - innerR - 32);
             const ang = midA + nx * ((endA - startA) * 0.36);
             const pos = polarToCartesian(cx, cy, r, ang);
-            toppingsSvg += toppingSvgShape(t.type, pos.x, pos.y, 0.48, midA);
+            const sScale = (t.scale || 1) * 0.48;
+            const sAngle = midA + (t.angle || 0);
+            toppingsSvg += toppingSvgShape(t.type, pos.x, pos.y, sScale, sAngle);
           });
         }
 
@@ -1877,7 +1895,12 @@
       const slice = getSlicesArray()[index];
       if (!slice) return;
       appState.editingSliceIndex = index;
-      appState.tempToppings = slice.ingredients.map(t => ({ ...t }));
+      appState.selectedToppingIdx = null;
+      appState.tempToppings = slice.ingredients.map(t => ({
+        ...t,
+        scale: t.scale || 1,
+        angle: t.angle || 0
+      }));
       document.getElementById('editorSliceNumber').textContent = slice.number;
       document.getElementById('sliceEditorModal').classList.remove('hidden');
       document.getElementById('sliceEditorModal').classList.add('flex');
@@ -1899,18 +1922,91 @@
 
     function renderEditorToppings() {
       const layer = document.getElementById('editorToppingsLayer');
-      layer.innerHTML = appState.tempToppings.map((t, idx) => `
-        <g class="drag-topping" data-t-idx="${idx}"
+      layer.innerHTML = appState.tempToppings.map((t, idx) => {
+        const isSel = idx === appState.selectedToppingIdx;
+        const sc = t.scale || 1;
+        const ang = t.angle || 0;
+        const ring = isSel
+          ? `<rect x="${t.x - 20 * sc}" y="${t.y - 20 * sc}" width="${40 * sc}" height="${40 * sc}" fill="none" stroke="#fcd34d" stroke-width="2" stroke-dasharray="4,2"/>`
+          : '';
+        return `<g class="drag-topping" data-t-idx="${idx}"
            onmousedown="startDragTopping(event, ${idx})"
            ontouchstart="startDragTopping(event, ${idx})"
+           onclick="selectEditorTopping(event, ${idx})"
            ondblclick="removeTopping(event, ${idx})">
-          ${toppingSvgShape(t.type, t.x, t.y, 1.05, 0)}
-        </g>
-      `).join('');
+          ${toppingSvgShape(t.type, t.x, t.y, 1.05 * sc, ang)}
+          ${ring}
+        </g>`;
+      }).join('');
+      const badge = document.getElementById('selectedToppingBadge');
+      if (badge) {
+        if (appState.selectedToppingIdx !== null && appState.tempToppings[appState.selectedToppingIdx]) {
+          badge.textContent = `Capa #${appState.selectedToppingIdx + 1}`;
+          badge.className = 'text-sm text-[#53fc18]';
+        } else {
+          badge.textContent = 'Ninguno';
+          badge.className = 'text-sm text-[#a8a29e]';
+        }
+      }
     }
 
-    function startDragTopping(evt, idx) { evt.stopPropagation(); appState.draggingIdx = idx; }
-    function removeTopping(evt, idx) { evt.stopPropagation(); soundClick(); appState.tempToppings.splice(idx, 1); renderEditorToppings(); }
+    function selectEditorTopping(evt, idx) {
+      evt.stopPropagation();
+      soundClick();
+      appState.selectedToppingIdx = idx;
+      renderEditorToppings();
+    }
+
+    function bringSelectedForward() {
+      const idx = appState.selectedToppingIdx;
+      if (idx === null || idx >= appState.tempToppings.length - 1) return;
+      soundClick();
+      const [item] = appState.tempToppings.splice(idx, 1);
+      appState.tempToppings.splice(idx + 1, 0, item);
+      appState.selectedToppingIdx = idx + 1;
+      renderEditorToppings();
+    }
+
+    function sendSelectedBackward() {
+      const idx = appState.selectedToppingIdx;
+      if (idx === null || idx <= 0) return;
+      soundClick();
+      const [item] = appState.tempToppings.splice(idx, 1);
+      appState.tempToppings.splice(idx - 1, 0, item);
+      appState.selectedToppingIdx = idx - 1;
+      renderEditorToppings();
+    }
+
+    function rotateSelectedTopping(deg) {
+      const idx = appState.selectedToppingIdx;
+      if (idx === null || !appState.tempToppings[idx]) return;
+      soundClick();
+      appState.tempToppings[idx].angle = ((appState.tempToppings[idx].angle || 0) + deg) % 360;
+      renderEditorToppings();
+    }
+
+    function scaleSelectedTopping(delta) {
+      const idx = appState.selectedToppingIdx;
+      if (idx === null || !appState.tempToppings[idx]) return;
+      soundClick();
+      const next = (appState.tempToppings[idx].scale || 1) + delta;
+      appState.tempToppings[idx].scale = Math.max(0.5, Math.min(2.0, Math.round(next * 10) / 10));
+      renderEditorToppings();
+    }
+
+    function startDragTopping(evt, idx) {
+      evt.stopPropagation();
+      appState.selectedToppingIdx = idx;
+      appState.draggingIdx = idx;
+      renderEditorToppings();
+    }
+    function removeTopping(evt, idx) {
+      evt.stopPropagation();
+      soundClick();
+      appState.tempToppings.splice(idx, 1);
+      appState.selectedToppingIdx = null;
+      renderEditorToppings();
+    }
     function undoLastTopping() {
       if (appState.tempToppings.length === 0) {
         showToast('No hay ingredientes para deshacer');
@@ -1918,9 +2014,15 @@
       }
       soundClick();
       appState.tempToppings.pop();
+      appState.selectedToppingIdx = null;
       renderEditorToppings();
     }
-    function clearEditorToppings() { soundClick(); appState.tempToppings = []; renderEditorToppings(); }
+    function clearEditorToppings() {
+      soundClick();
+      appState.tempToppings = [];
+      appState.selectedToppingIdx = null;
+      renderEditorToppings();
+    }
 
     function saveSliceDesign() {
       if (appState.editingSliceIndex === null || !appState.roomRef) return;
@@ -1929,7 +2031,9 @@
         id: `${Date.now()}_${k}`,
         type: t.type,
         x: Math.round(t.x),
-        y: Math.round(t.y)
+        y: Math.round(t.y),
+        scale: t.scale || 1,
+        angle: t.angle || 0
       }));
       appState.roomRef.child(`slices/${idx}/ingredients`).set(payload);
       soundSaved();
@@ -1944,7 +2048,8 @@
         const p = getSvgPoint(evt, svg);
         if (p.x < 70 || p.x > 230 || p.y < 45 || p.y > 265) return;
         soundDrop();
-        appState.tempToppings.push({ type: appState.selectedIngredient, x: p.x, y: p.y });
+        appState.tempToppings.push({ type: appState.selectedIngredient, x: p.x, y: p.y, scale: 1, angle: 0 });
+        appState.selectedToppingIdx = appState.tempToppings.length - 1;
         renderEditorToppings();
       });
 
