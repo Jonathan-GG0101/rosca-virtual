@@ -15,6 +15,7 @@
 
   <!-- Firebase Compat SDK (Realtime Database) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <style>
@@ -309,17 +310,17 @@
             <div class="space-y-3">
               <div>
                 <label class="block text-base text-[#fef3c7] mb-1">Tu nombre (Admin):</label>
-                <input id="createAdminName" type="text" value="Admin" class="px-input w-full px-3 py-1.5" />
+                <input id="createAdminName" type="text" value="Admin" maxlength="16" class="px-input w-full px-3 py-1.5" />
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-base text-[#fef3c7] mb-1">Código de Sala:</label>
-                  <input id="createRoomCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
+                  <input id="createRoomCode" type="text" value="ROSCA-77" maxlength="16" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
                 </div>
                 <div>
                   <label class="block text-base text-[#fef3c7] mb-1">Contraseña Admin:</label>
-                  <input id="createAdminPass" type="text" value="REY2026" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
+                  <input id="createAdminPass" type="text" value="REY2026" maxlength="24" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
                 </div>
               </div>
 
@@ -365,17 +366,17 @@
             <div class="space-y-3">
               <div>
                 <label class="block text-base text-[#fef3c7] mb-1">Tu nombre / Usuario Kick:</label>
-                <input id="joinUsername" type="text" placeholder="Ej: Juanito_GG" class="px-input w-full px-3 py-1.5" />
+                <input id="joinUsername" type="text" placeholder="Ej: Juanito_GG" maxlength="16" class="px-input w-full px-3 py-1.5" />
               </div>
 
               <div>
                 <label class="block text-base text-[#fef3c7] mb-1">Código de Sala:</label>
-                <input id="joinRoomCode" type="text" value="ROSCA-77" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
+                <input id="joinRoomCode" type="text" value="ROSCA-77" maxlength="16" class="secret-field px-input w-full px-3 py-1.5 text-[#53fc18] uppercase" />
               </div>
 
               <div>
                 <label class="block text-base text-[#e7c27d] mb-1">Contraseña Admin (opcional, solo si eres Admin):</label>
-                <input id="joinAdminPass" type="text" placeholder="Déjalo vacío para entrar como invitado" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
+                <input id="joinAdminPass" type="text" placeholder="Déjalo vacío para entrar como invitado" maxlength="24" class="secret-field px-input w-full px-3 py-1.5 text-[#fcd34d]" />
               </div>
             </div>
           </div>
@@ -796,6 +797,17 @@
 
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
+    const auth = firebase.auth();
+
+    // Autenticación anónima automática para identificar al Admin por UID
+    let currentUid = null;
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        currentUid = user.uid;
+      } else {
+        auth.signInAnonymously().catch((err) => console.warn('Auth anónimo:', err));
+      }
+    });
 
     // Monitorear estado de conexión en tiempo real
     db.ref('.info/connected').on('value', (snap) => {
@@ -995,8 +1007,18 @@
     // ======================================================
     // 5. FIREBASE: CREAR / UNIRSE / ESCUCHAR SALA
     // ======================================================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
     function sanitizeRoomCode(code) {
-      return (code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      return (code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 16);
+    }
+
+    function sanitizeUsername(name) {
+      return (name || '').trim().replace(/[<>]/g, '').slice(0, 16) || 'Invitado';
     }
 
     function generateFreshSlices(totalSlices, totalMonitos) {
@@ -1023,9 +1045,9 @@
     }
 
     async function createRoom() {
-      const adminName = document.getElementById('createAdminName').value.trim() || 'Admin';
+      const adminName = sanitizeUsername(document.getElementById('createAdminName').value || 'Admin');
       const roomCode = sanitizeRoomCode(document.getElementById('createRoomCode').value);
-      const adminPassword = document.getElementById('createAdminPass').value.trim() || 'REY2026';
+      const adminPassword = document.getElementById('createAdminPass').value.trim().slice(0, 24) || 'REY2026';
       const totalSlices = parseInt(document.getElementById('createSliceCount').value, 10);
       const totalMonitos = parseInt(document.getElementById('createMonitoCount').value, 10);
 
@@ -1034,7 +1056,13 @@
         return;
       }
 
+      if (!auth.currentUser) {
+        try { await auth.signInAnonymously(); } catch (e) {}
+      }
+      currentUid = auth.currentUser ? auth.currentUser.uid : null;
+
       const initialData = {
+        adminUid: currentUid,
         adminPassword,
         phase: 'decorar',
         decorLocked: false,
@@ -1062,14 +1090,19 @@
     }
 
     async function joinRoom() {
-      const username = document.getElementById('joinUsername').value.trim() || 'Invitado';
+      const username = sanitizeUsername(document.getElementById('joinUsername').value || 'Invitado');
       const roomCode = sanitizeRoomCode(document.getElementById('joinRoomCode').value);
-      const adminPassInput = document.getElementById('joinAdminPass').value.trim();
+      const adminPassInput = document.getElementById('joinAdminPass').value.trim().slice(0, 24);
 
       if (!roomCode) {
         showToast('Ingresa el código de la sala');
         return;
       }
+
+      if (!auth.currentUser) {
+        try { await auth.signInAnonymously(); } catch (e) {}
+      }
+      currentUid = auth.currentUser ? auth.currentUser.uid : null;
 
       try {
         const snap = await db.ref(`rooms/${roomCode}`).once('value');
@@ -1080,7 +1113,9 @@
         }
         const data = snap.val();
         appState.username = username;
-        appState.isAdmin = (adminPassInput !== '' && adminPassInput === data.adminPassword);
+        const isOwnerUid = Boolean(currentUid && data.adminUid && data.adminUid === currentUid);
+        const matchesPass = (adminPassInput !== '' && adminPassInput === data.adminPassword);
+        appState.isAdmin = isOwnerUid || matchesPass;
 
         if (adminPassInput !== '' && !appState.isAdmin) {
           showToast('Contraseña Admin incorrecta, entrando como invitado');
@@ -1369,9 +1404,9 @@
           <div class="pixel-inset px-3 py-2 flex items-center justify-between text-lg">
             <div class="flex items-center flex-wrap gap-2">
               <span class="text-[#fcd34d] font-bold">#${s.number}</span>
-              <span class="${s.owner ? 'text-white' : 'text-[#78716c]'}">${s.owner ? `@${s.owner}` : 'Libre'}</span>
+              <span class="${s.owner ? 'text-white' : 'text-[#78716c]'}">${s.owner ? `@${escapeHtml(s.owner)}` : 'Libre'}</span>
               <span class="text-base text-[#a8a29e]">(${s.ingredients.length} ing)</span>
-              ${s.cutBy ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${s.cutBy}</span>` : ''}
+              ${s.cutBy ? `<span class="px-1.5 bg-[#3b2a47] text-[#e7e5e4] text-sm border border-black">Cortó @${escapeHtml(s.cutBy)}</span>` : ''}
             </div>
             ${(s.owner || s.cutBy) ? `<button onclick="adminReleaseSlice(${s.id})" class="px-btn px-btn-rose px-2 py-1 text-[8px]">LIBERAR</button>` : ''}
           </div>
@@ -1685,7 +1720,7 @@
                 <svg width="32" height="32" viewBox="0 0 24 24">${renderMonitoSVG(avCfg).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>
               </g>
               <rect x="${seatPos.x - 26}" y="${seatPos.y + 13}" width="52" height="12" fill="#0d0812"/>
-              <text x="${seatPos.x}" y="${seatPos.y + 23}" text-anchor="middle" fill="${isMine ? '#53fc18' : '#fef3c7'}" font-size="10" font-family="VT323">${slice.owner.slice(0,8)}</text>
+              <text x="${seatPos.x}" y="${seatPos.y + 23}" text-anchor="middle" fill="${isMine ? '#53fc18' : '#fef3c7'}" font-size="10" font-family="VT323">${escapeHtml(slice.owner.slice(0,8))}</text>
             </g>`;
         }
 
@@ -1701,7 +1736,7 @@
             <text x="${numPos.x}" y="${numPos.y + 5}" text-anchor="middle" fill="${isCut ? '#1e293b' : '#ffffff'}" font-size="13" font-family="VT323" font-weight="bold">
               #${slice.number}
             </text>
-            ${isCut ? `<text x="${polarToCartesian(cx, cy, 152, midA).x}" y="${polarToCartesian(cx, cy, 152, midA).y + 4}" text-anchor="middle" fill="#0f172a" font-size="12" font-family="VT323">${slice.cutBy}</text>` : ''}
+            ${isCut ? `<text x="${polarToCartesian(cx, cy, 152, midA).x}" y="${polarToCartesian(cx, cy, 152, midA).y + 4}" text-anchor="middle" fill="#0f172a" font-size="12" font-family="VT323">${escapeHtml(slice.cutBy)}</text>` : ''}
           </g>
           ${seatHtml}
         `;
@@ -2007,7 +2042,7 @@
           visual.innerHTML = renderMonitoSVG(appState.roomData?.monitoConfig);
           title.className = 'text-sm text-[#fb7185]';
           title.textContent = `¡TE TOCO, @${user}!`;
-          msg.innerHTML = `En la rebanada <b>#${slice.number}</b> decorada por <span class="text-[#fcd34d]">${decorator}</span>.`;
+          msg.innerHTML = `En la rebanada <b>#${slice.number}</b> decorada por <span class="text-[#fcd34d]">${escapeHtml(decorator)}</span>.`;
 
           document.getElementById('ticketUser').textContent = `@${user}`;
           document.getElementById('ticketSlice').textContent = `#${slice.number}`;
@@ -2026,7 +2061,7 @@
           visual.innerHTML = `<div class="text-7xl">☕🥐</div>`;
           title.className = 'text-sm text-[#53fc18]';
           title.textContent = `¡TE SALVASTE, @${user}!`;
-          msg.innerHTML = `Te tocó <b>${ingNames}</b> (de <span class="text-[#fcd34d]">${decorator}</span>).`;
+          msg.innerHTML = `Te tocó <b>${escapeHtml(ingNames)}</b> (de <span class="text-[#fcd34d]">${escapeHtml(decorator)}</span>).`;
         }
       }, 950);
     }
@@ -2113,6 +2148,7 @@
 
     function bossTakeDamage(amount, msg) {
       if (!appState.roomRef || !appState.roomData?.bossFight?.active) return;
+      const safeAmount = Math.max(1, Math.min(250, Math.floor(Number(amount) || 0)));
       const bf = appState.roomData.bossFight;
       if (Date.now() < (bf.shieldUntil || 0)) {
         soundClick();
@@ -2120,13 +2156,13 @@
         return;
       }
       soundCut();
-      appState.bossLocal.damage = (appState.bossLocal.damage || 0) + amount;
-      syncMyBossParticipant({ damage: appState.bossLocal.damage, status: `-${amount}!` });
+      appState.bossLocal.damage = (appState.bossLocal.damage || 0) + safeAmount;
+      syncMyBossParticipant({ damage: appState.bossLocal.damage, status: `-${safeAmount}!` });
       appState.roomRef.child('bossFight').transaction((curr) => {
         if (!curr || !curr.active) return curr;
-        curr.hp = Math.max(0, (curr.hp || 0) - amount);
+        curr.hp = Math.max(0, (curr.hp || 0) - safeAmount);
         curr.lastHitAt = Date.now();
-        if (msg) curr.lastMsg = msg;
+        if (msg) curr.lastMsg = String(msg).slice(0, 120);
         if (curr.hp <= 0) {
           curr.active = false;
           curr.winner = 'players';
@@ -2334,10 +2370,10 @@
             ${participants.map(p => `
               <div class="pixel-inset px-2 py-1 flex items-center gap-1.5 text-sm">
                 <div class="w-6 h-6">${renderMonitoSVG(p.avatar || DEFAULT_MONITO)}</div>
-                <span class="text-[#fef3c7]">${p.name}</span>
+                <span class="text-[#fef3c7]">${escapeHtml(p.name)}</span>
                 ${bf.gameId === 'dodge' ? `<span>${'❤️'.repeat(Math.max(0, 3 - (p.hits || 0)))}</span>` : ''}
                 ${bf.gameId === 'barrage' ? `<span class="text-[#fcd34d]">${p.damage || 0}</span>` : ''}
-                ${bf.gameId === 'reaction' && p.status ? `<span class="text-[#53fc18]">${p.status}</span>` : ''}
+                ${bf.gameId === 'reaction' && p.status ? `<span class="text-[#53fc18]">${escapeHtml(p.status)}</span>` : ''}
               </div>`).join('')}
           </div>`
         : '';
@@ -2347,7 +2383,7 @@
       const gameMeta = BOSS_GAMES.find(g => g.id === bf.gameId);
       const introBanner = `<div class="w-full pixel-box px-3 py-2 text-base text-[#fef3c7] bg-[#1a1122] leading-snug">
         <span class="text-[#fcd34d] font-pixel text-[9px] mr-1">¿DE QUE VA?</span>
-        ${bf.gameDesc || (gameMeta ? gameMeta.desc : '')}
+        ${escapeHtml(bf.gameDesc || (gameMeta ? gameMeta.desc : ''))}
       </div>`;
 
       const arena = document.getElementById('bossGameArena');
@@ -2385,7 +2421,7 @@
         const lanesHtml = racers.map(r => {
           const pct = Math.min(90, r.raceProgress || 0);
           return `<div class="w-full space-y-0.5">
-            <div class="flex justify-between text-sm text-[#fef3c7]"><span>@${r.name}</span><span class="text-[#53fc18]">${r.raceProgress || 0}%</span></div>
+            <div class="flex justify-between text-sm text-[#fef3c7]"><span>@${escapeHtml(r.name)}</span><span class="text-[#53fc18]">${r.raceProgress || 0}%</span></div>
             <div class="relative w-full h-10 pixel-inset bg-[#120c18] overflow-hidden flex items-center">
               <div class="absolute right-2 text-xl">🏁</div>
               ${hasObstacle ? `<div class="absolute left-1/2 -translate-x-1/2 text-xl anim-px-bounce">🚧</div>` : ''}
@@ -2604,13 +2640,13 @@
       document.getElementById('tamalesCountBadge').textContent = losers.length;
       document.getElementById('tamalesListEl').innerHTML = losers.length === 0
         ? '<li class="text-[#a8a29e]">Aún nadie saca el monito...</li>'
-        : losers.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#fb7185]">@${i.user}</span><span>#${i.sliceId}</span></li>`).join('');
+        : losers.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#fb7185]">@${escapeHtml(i.user)}</span><span>#${i.sliceId}</span></li>`).join('');
 
       const survivors = data.survivors ? Object.values(data.survivors) : [];
       document.getElementById('survivorsCountBadge').textContent = survivors.length;
       document.getElementById('survivorsListEl').innerHTML = survivors.length === 0
         ? '<li class="text-[#a8a29e]">Nadie ha cortado todavía...</li>'
-        : survivors.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#53fc18]">@${i.user}</span><span>#${i.sliceId}</span></li>`).join('');
+        : survivors.map(i => `<li class="pixel-inset px-2.5 py-1 flex justify-between"><span class="text-[#53fc18]">@${escapeHtml(i.user)}</span><span>#${i.sliceId}</span></li>`).join('');
     }
 
     function showSliceTooltip(e, index) {
