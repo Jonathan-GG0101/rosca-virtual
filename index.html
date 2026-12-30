@@ -1129,9 +1129,8 @@
         }
         const data = snap.val();
         appState.username = username;
-        const isOwnerUid = Boolean(currentUid && data.adminUid && data.adminUid === currentUid);
         const matchesPass = (adminPassInput !== '' && adminPassInput === data.adminPassword);
-        appState.isAdmin = isOwnerUid || matchesPass;
+        appState.isAdmin = matchesPass;
 
         if (adminPassInput !== '' && !appState.isAdmin) {
           showToast('Contraseña Admin incorrecta, entrando como invitado');
